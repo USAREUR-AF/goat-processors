@@ -6,6 +6,15 @@
 //! transport without server-sent events). `goat-processors mcp` bridges a
 //! stdio MCP client to it.
 //!
+//! **Protocol versions.** MCP 2026-07-28 and the earlier versions in
+//! `SUPPORTED`. A 2026-07-28 request carries its version and the client's
+//! capabilities in `params._meta` and needs no `initialize`; `server/discover`
+//! answers what `initialize` used to. A request without that `_meta` is an
+//! earlier client's and is answered as before. The server holds no session in
+//! either case. An `MCP-Protocol-Version` header that disagrees with `_meta` is
+//! refused (400, -32020); a missing header is accepted, because the stdio
+//! bridge posts each line as it is.
+//!
 //! **Authority.** A tool call runs as the same API request a CLI verb makes,
 //! with the caller's identity and role, through `Server::handle`, so a tool
 //! can do nothing the caller could not do with the CLI. Action tools also
@@ -25,7 +34,16 @@ use crate::json::{self, Json};
 use crate::api::{Identity, Server};
 use crate::http::{Request, Response};
 
+/// The stateless MCP version (no handshake; version and capabilities in `_meta`).
+pub const MODERN: &str = "2026-07-28";
+/// Every version this server answers, newest first.
+pub const SUPPORTED: [&str; 4] = [MODERN, "2025-11-25", "2025-06-18", "2025-03-26"];
+/// Answered to an `initialize` that names no earlier version this server speaks.
 pub const PROTOCOL: &str = "2025-06-18";
+const META_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+const META_CAPS: &str = "io.modelcontextprotocol/clientCapabilities";
+/// The tool list changes only with a new binary; five minutes, not shared by intermediaries.
+const TTL_MS: i64 = 300_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Class {
@@ -216,6 +234,37 @@ fn rpc_error(id: &Json, code: i64, message: &str) -> Response {
     Response::json(200, obj(vec![("jsonrpc", s("2.0")), ("id", id.clone()), ("error", obj(vec![("code", Json::Int(code)), ("message", s(message))]))]).to_string())
 }
 
+/// A 2026-07-28 request refused before dispatch: HTTP 400, optional `data`.
+fn rpc_refuse(id: &Json, code: i64, message: &str, data: Option<Json>) -> Response {
+    let mut err = vec![("code", Json::Int(code)), ("message", s(message))];
+    if let Some(d) = data {
+        err.push(("data", d));
+    }
+    Response::json(400, obj(vec![("jsonrpc", s("2.0")), ("id", id.clone()), ("error", obj(err))]).to_string())
+}
+
+/// Adds the 2026-07-28 result fields: `resultType`, and the cache hints on list results.
+fn modern_result(mut r: Json, cache: bool) -> Json {
+    if let Json::Obj(m) = &mut r {
+        m.insert("resultType".to_string().into(), s("complete"));
+        if cache {
+            m.insert("ttlMs".to_string().into(), Json::Int(TTL_MS));
+            m.insert("cacheScope".to_string().into(), s("private"));
+        }
+    }
+    r
+}
+
+const INSTRUCTIONS: &str = "Tools of a goat-processors runner. Read tools return the runner's state, tracks and the trace behind a decision; action tools change the running pipeline and need the site policy. Every call is audited under your identity.";
+
+fn server_info() -> Json {
+    obj(vec![("name", s("goat-processors")), ("version", s(env!("CARGO_PKG_VERSION")))])
+}
+
+fn tools_capability() -> Json {
+    obj(vec![("tools", obj(vec![("listChanged", Json::Bool(false))]))])
+}
+
 fn tool_result(text: String, is_error: bool) -> Json {
     obj(vec![("content", Json::Arr(vec![obj(vec![("type", s("text")), ("text", Json::Str(text))])])), ("isError", Json::Bool(is_error))])
 }
@@ -230,29 +279,59 @@ pub fn handle(server: &Server, req: &Request, who: &Identity) -> Response {
     let id = msg.get("id").cloned().unwrap_or(Json::Null);
     let method = msg.get("method").and_then(|m| m.as_str()).unwrap_or("");
     let params = msg.get("params").cloned().unwrap_or(Json::Obj(BTreeMap::new()));
+    // 2026-07-28: the version rides on every request; no session is kept.
+    let meta = params.get("_meta").cloned();
+    let version = meta.as_ref().and_then(|m| m.get(META_VERSION)).and_then(|v| v.as_str()).map(str::to_string);
+    let modern = version.is_some();
+    if let Some(v) = &version {
+        if let Some(h) = req.headers.get("mcp-protocol-version") {
+            if h != v {
+                return rpc_refuse(&id, -32020, &format!("MCP-Protocol-Version header {h:?} does not match _meta {v:?}"), None);
+            }
+        }
+        if !SUPPORTED.contains(&v.as_str()) {
+            let supported = Json::Arr(SUPPORTED.iter().map(|x| Json::Str((*x).into())).collect());
+            return rpc_refuse(&id, -32022, "Unsupported protocol version", Some(obj(vec![("supported", supported), ("requested", s(v))])));
+        }
+        if v == MODERN && meta.as_ref().and_then(|m| m.get(META_CAPS)).is_none() {
+            return rpc_refuse(&id, -32602, &format!("Invalid params: _meta {META_CAPS} is required"), None);
+        }
+    }
     match method {
-        "initialize" => rpc_result(
+        "server/discover" => rpc_result(
             &id,
-            obj(vec![
-                ("protocolVersion", s(PROTOCOL)),
-                ("capabilities", obj(vec![("tools", obj(vec![("listChanged", Json::Bool(false))]))])),
-                ("serverInfo", obj(vec![("name", s("goat-processors")), ("version", s(env!("CARGO_PKG_VERSION")))])),
-                (
-                    "instructions",
-                    s("Tools of a goat-processors runner. Read tools return the runner's state, tracks and the trace behind a decision; action tools change the running pipeline and need the site policy. Every call is audited under your identity."),
-                ),
-            ]),
+            modern_result(
+                obj(vec![
+                    ("supportedVersions", Json::Arr(SUPPORTED.iter().map(|x| Json::Str((*x).into())).collect())),
+                    ("capabilities", tools_capability()),
+                    ("_meta", obj(vec![("io.modelcontextprotocol/serverInfo", server_info())])),
+                    ("instructions", s(INSTRUCTIONS)),
+                ]),
+                true,
+            ),
         ),
+        "initialize" => {
+            let asked = params.get("protocolVersion").and_then(|v| v.as_str()).unwrap_or("");
+            let answer = if asked != MODERN && SUPPORTED.contains(&asked) { asked } else { PROTOCOL };
+            rpc_result(
+                &id,
+                obj(vec![("protocolVersion", s(answer)), ("capabilities", tools_capability()), ("serverInfo", server_info()), ("instructions", s(INSTRUCTIONS))]),
+            )
+        }
         m if m.starts_with("notifications/") => Response { status: 202, content_type: "application/json", body: Vec::new() },
-        "ping" => rpc_result(&id, obj(vec![])),
-        "tools/list" => rpc_result(&id, obj(vec![("tools", Json::Arr(TOOLS.iter().map(tool_json).chain(crate::agentic::extra_tools()).collect()))])),
+        // ping was removed in 2026-07-28; earlier clients still get it.
+        "ping" if !modern => rpc_result(&id, obj(vec![])),
+        "tools/list" => {
+            let list = obj(vec![("tools", Json::Arr(TOOLS.iter().map(tool_json).chain(crate::agentic::extra_tools()).collect()))]);
+            rpc_result(&id, if modern { modern_result(list, true) } else { list })
+        }
         "tools/call" => {
             let name = params.get("name").and_then(|n| n.as_str()).unwrap_or("").to_string();
             let args = params.get("arguments").cloned().unwrap_or(Json::Obj(BTreeMap::new()));
             let (result, outcome) = call_tool(server, who, &name, &args);
             server.audit_agent(who, &name, &digest(&args.to_string()), &outcome);
             match result {
-                Ok(r) => rpc_result(&id, r),
+                Ok(r) => rpc_result(&id, if modern { modern_result(r, false) } else { r }),
                 Err((code, m)) => rpc_error(&id, code, &m),
             }
         }
@@ -268,7 +347,7 @@ fn call_tool(server: &Server, who: &Identity, name: &str, args: &Json) -> (Resul
         return r;
     }
     let Some(t) = TOOLS.iter().find(|t| t.name == name) else {
-        return (Err((-32602, format!("no tool {name:?}; tools/list lists them"))), "unknown tool".into());
+        return (Err((-32602, format!("Unknown tool: {name}"))), "unknown tool".into());
     };
     let agents = &server.config().agents;
     // Data level: what the tool returns, against what the caller may receive.

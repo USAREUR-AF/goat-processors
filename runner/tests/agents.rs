@@ -396,6 +396,61 @@ fn a1_stdio_bridge() {
     assert!(lines[1].get("result").unwrap().to_string().contains("healthy"));
 }
 
+/// One MCP POST with an optional MCP-Protocol-Version header; returns (HTTP status, JSON-RPC reply).
+fn mcp_raw(api: &str, header: Option<&str>, body: &str) -> (u16, Json) {
+    let mut s = TcpStream::connect(api).unwrap();
+    let h = header.map(|v| format!("MCP-Protocol-Version: {v}\r\n")).unwrap_or_default();
+    write!(s, "POST /mcp HTTP/1.1\r\nHost: x\r\n{h}Content-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+    let (head, rest) = out.split_once("\r\n\r\n").unwrap();
+    let status = head.split_whitespace().nth(1).unwrap().parse().unwrap();
+    (status, json::parse(rest).unwrap())
+}
+
+const MODERN_META: &str = "\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}";
+
+#[test]
+fn a1_mcp_2026_07_28_stateless_beside_earlier_versions() {
+    let svc = Service::start("agents-mcp-modern", "");
+    // No initialize: discover, then list, each naming its version.
+    let (st, d) = mcp_raw(&svc.api, Some("2026-07-28"), &format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"server/discover\",\"params\":{{{MODERN_META}}}}}"));
+    assert_eq!(st, 200, "{d}");
+    let r = d.get("result").unwrap();
+    assert_eq!(s(r, "resultType"), "complete");
+    assert!(r.get("supportedVersions").unwrap().to_string().contains("2026-07-28"));
+    assert!(r.get("supportedVersions").unwrap().to_string().contains("2025-06-18"));
+    assert_eq!(s(r.get("_meta").unwrap().get("io.modelcontextprotocol/serverInfo").unwrap(), "name"), "goat-processors");
+    assert_eq!(s(r, "cacheScope"), "private");
+    let (_, l) = mcp_raw(&svc.api, Some("2026-07-28"), &format!("{{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\",\"params\":{{{MODERN_META}}}}}"));
+    let lr = l.get("result").unwrap();
+    assert_eq!(s(lr, "resultType"), "complete");
+    assert!(lr.get("ttlMs").is_some());
+    assert!(lr.get("tools").unwrap().as_array().unwrap().len() >= 13);
+    let (_, c) = mcp_raw(&svc.api, None, &format!("{{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{{\"name\":\"health\",\"arguments\":{{}},{MODERN_META}}}}}"));
+    assert_eq!(s(c.get("result").unwrap(), "resultType"), "complete");
+    // A header that disagrees with _meta, an unknown version, a missing capabilities field.
+    let (st, e) = mcp_raw(&svc.api, Some("2025-06-18"), &format!("{{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/list\",\"params\":{{{MODERN_META}}}}}"));
+    assert_eq!((st, e.get("error").unwrap().get("code").cloned()), (400, Some(Json::Int(-32020))));
+    let (st, e) = mcp_raw(&svc.api, None, "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"1900-01-01\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}");
+    let err = e.get("error").unwrap();
+    assert_eq!((st, err.get("code").cloned()), (400, Some(Json::Int(-32022))));
+    assert!(err.get("data").unwrap().get("supported").unwrap().to_string().contains("2026-07-28"));
+    let (st, e) = mcp_raw(&svc.api, None, "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\"}}}");
+    assert_eq!((st, e.get("error").unwrap().get("code").cloned()), (400, Some(Json::Int(-32602))));
+    // ping is gone for 2026-07-28 and kept for earlier clients; an unknown tool is -32602.
+    let (_, p) = mcp_raw(&svc.api, None, &format!("{{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"ping\",\"params\":{{{MODERN_META}}}}}"));
+    assert_eq!(p.get("error").unwrap().get("code").cloned(), Some(Json::Int(-32601)));
+    let (_, p) = mcp_raw(&svc.api, None, "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"ping\",\"params\":{}}");
+    assert!(p.get("result").is_some(), "{p}");
+    let (_, u) = mcp_raw(&svc.api, None, "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"nope\",\"arguments\":{}}}");
+    assert_eq!(s(u.get("error").unwrap(), "message"), "Unknown tool: nope");
+    // An earlier client is answered in its own version, never one it did not ask for.
+    let (_, i) = mcp_raw(&svc.api, None, "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}");
+    assert_eq!(s(i.get("result").unwrap(), "protocolVersion"), "2025-11-25");
+    assert!(i.get("result").unwrap().get("resultType").is_none());
+}
+
 /// The output of one run over a recorded file, with the given extra config.
 fn run_file(name: &str, extra: &str) -> String {
     let dir = tmp(name);

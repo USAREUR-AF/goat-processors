@@ -252,6 +252,14 @@ file shows exactly when.
 The runner offers its API to agents as MCP tools, under the caller's
 identity, the data-level check and the audit log.
 
+It speaks MCP 2026-07-28 and the earlier 2025-11-25, 2025-06-18 and
+2025-03-26. A 2026-07-28 client sends no `initialize`: it calls
+`server/discover`, and each request names its version and capabilities in
+`params._meta` (and the `MCP-Protocol-Version` header over HTTP). An earlier
+client sends `initialize` and is answered in its own version. The runner keeps
+no session for either. A version it does not speak is refused with -32022 and
+the list of those it does; an unknown tool is -32602.
+
 | Tool class | Tools | Who may call |
 |---|---|---|
 | read | `status`, `health`, `pipeline`, `packs`, `metrics`, `tracks`, `explain`, `replay`, `routes`, `proposals`, `why` | the role `read` |
