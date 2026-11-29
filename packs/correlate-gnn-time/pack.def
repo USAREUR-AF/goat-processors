@@ -1,6 +1,8 @@
-# As correlate-gnn, with time quality: radar-1's clock is known to be within
-# 500 ms of the others (time_default), so its position variance on each axis
-# grows by (velocity x 0.5 s)² (spec/correlate.md, Time quality).
+# As correlate-gnn, with time quality: the clocks of radar-1 and beacon2 are
+# known to be within 500 ms of the others (time_default), so their position
+# variance on each axis grows by (velocity x 0.5 s)² (spec/correlate.md, Time
+# quality). beacon2 is the source with the wrong clock in the benchmark's time
+# scenarios; radar-1 is the source of the conformance vectors.
 # Derived values, each from a stated probability or unit:
 # - course within 60 deg: a target turning at 6 deg/s, the sharpest turn this
 #   pack expects, changes course by 60 deg over a 10 s gap between reports.
@@ -35,3 +37,4 @@ stale_ms       120000
 same_source    forbid
 output         priority
 time_default   radar-1 error_ms=500 state=drifting
+time_default   beacon2 error_ms=500 state=drifting

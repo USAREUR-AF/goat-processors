@@ -9,9 +9,39 @@ info:
     `operate`; any other local caller has the role `read`. The mesh listener
     (api.mesh.listen) requires a client certificate signed by the site CA; the
     role of each certificate's common name is set in api.mesh.allow, and a name
-    not listed is refused. Every change, and every refused request, is written
+    not listed is refused, and so is a certificate on the revocation list in
+    api.mesh.crl when one is set. Every change, and every refused request, is written
     to the audit log (api.audit_file). Each CLI verb is one of these routes
     (`goat-processors --help`). Errors are `{"error": text, "fix": text}`.
+
+    A request from a browser page of another site is refused with 403: one
+    whose Sec-Fetch-Site is neither same-origin nor none, or whose Origin is
+    not this API's own address. On the local listener, a browser request
+    (it carries Sec-Fetch-*) must name this machine in its Host (localhost,
+    a loopback address, the listen address or the host name). The operator
+    page at /ui calls only routes listed for it in runner/fieldkit/cli-allowlist.txt.
+
+    Limits: one request per connection; headers at most 16 KiB, a body at
+    most 16 MiB (413 above), sent with Content-Length; the whole request,
+    with the TLS handshake on the mesh listener, must arrive within 30 s.
+    Each listener handles a fixed number of connections at once (local 16,
+    mesh 32, metrics 4) and closes any more, so callers on one listener
+    cannot use up another's.
+
+    Rate: on the mesh listener each certificate name has a token bucket: up
+    to api.rate_burst requests in a quick run after being idle (default 40),
+    then api.rate_per_s a second on average (default 20). Past it every route
+    there answers 429 `{"error", "retry_after_ms", "fix"}` with a Retry-After
+    header (whole seconds). The first refusal of each second for each
+    certificate is audited, and every one is counted
+    (counters.api_rate_limited). The local and metrics listeners are not
+    limited. A tool an MCP call runs counts once, as the /mcp request.
+
+    Lists: GET /v1/tracks returns pages of one tick (limit, default 1000, at
+    most 10000; after, the previous reply's next; at, the first page's now_ms,
+    409 once a newer tick has replaced it), in byte order of the id. GET
+    /v1/proposals returns the newest limit (older ones are in
+    agents.proposals_file); GET /v1/view at most 10000 tracks.
 servers:
   - url: http://127.0.0.1:8470
 components:
@@ -49,7 +79,19 @@ components:
         tick_ms: {type: integer}
         last_tick_ms: {type: [integer, "null"]}
         pipeline: {type: array, items: {type: object}}
-        counters: {type: object}
+        counters:
+          type: object
+          description: >-
+            reports_in, reports_out, ticks, published, unreadable,
+            output_errors, per_source, dropped_paused (arrived while stopped),
+            dropped_backlog (dropped at the fabric or UDP input because the
+            service loop was behind by 65536 inputs), pipeline_changes,
+            trace_records and trace_max_step (trace records the pipeline
+            returned, in all and in the largest step), trace_not_kept (records
+            the explain store left out), api_rate_limited (requests refused
+            over api.rate_per_s), store_spilled_steps, store_spill_dropped and
+            store_spill_errors (steps the store spill wrote, dropped because
+            its writer was behind, and write errors; 0 without store.spill).
         output_prefix: {type: string}
         fabric_routers: {type: [integer, "null"]}
     Track:
@@ -197,10 +239,14 @@ paths:
               schema: {type: string}
   /v1/tracks:
     get:
-      summary: the system tracks of the latest tick that made tracks (role read; CLI tracks)
+      summary: the system tracks of the latest tick that made tracks, a page at a time, every page from one tick (role read; CLI tracks, which reads every page)
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, default: 1000}, description: "tracks in this page; more than 10000 is read as 10000"}
+        - {name: after, in: query, required: false, schema: {type: string}, description: "the next of the previous page: this page starts after that id, in byte order (S10 before S2); it need not be a current track id"}
+        - {name: at, in: query, required: false, schema: {type: integer}, description: "the now_ms of the first page; the page is served only while that tick is still the latest (409 otherwise: start again)"}
       responses:
         "200":
-          description: now_ms of that tick and its tracks
+          description: now_ms of that tick, one page of its tracks in byte order of the id, how many there are (check you received that many), and the next to ask with (null on the last page)
           content:
             application/json:
               schema:
@@ -208,14 +254,29 @@ paths:
                 properties:
                   now_ms: {type: [integer, "null"]}
                   tracks: {type: array, items: {$ref: "#/components/schemas/Track"}}
+                  total: {type: integer}
+                  next: {type: [string, "null"]}
+        "400":
+          description: limit is not a number of 1 or more, or at is not a number
+        "409":
+          description: at names a tick a newer one has replaced; start again from the first page
+        "429":
+          description: on the mesh listener, the certificate is over api.rate_per_s (as on every route there); retry_after_ms and Retry-After say when to ask again
   /v1/explain/{track}:
     get:
       summary: the events and trace records behind one system track (role read; CLI explain TRACK)
       description: |
-        Among the recent steps the service keeps (up to 200 000 trace
-        records), every event and trace record that names the track or one of
-        its members, each with its step, now_ms and stage. At most the latest
-        1000 of each; `truncated` says when more existed.
+        Among the recent steps the service keeps (store.max_records, default
+        200 000 trace records, and store.max_age_s when set), every event and
+        trace record that names the track or one of its members, each with
+        its step, now_ms and stage. With store.spill set, the records of older
+        steps the spill holds come first: spill_events and spill_records count
+        how many of the returned items came from the spill; the spill is read
+        newest file first, at most 256 MiB a call (spill_read_bytes;
+        spill_read_stopped is true when that budget stopped it). At most the
+        latest 1000 of each; `truncated` says when more existed or the
+        budget stopped the spill read. `why`, the operator page and
+        `explain --html` do not read the spill.
       parameters:
         - {name: track, in: path, required: true, schema: {type: string}}
       responses:
@@ -236,7 +297,12 @@ paths:
   /v1/replay:
     post:
       summary: run a replay file through a separate copy of the configured pipeline (role read; CLI replay FILE --api)
-      description: The live pipeline is not touched. The body is a vector, JSON lines of reports, or JSON lines of steps (runner/README.md, Replay files), at most 16 MiB.
+      description: |
+        The live pipeline is not touched. The body is a vector, JSON lines of
+        reports, or JSON lines of steps (runner/README.md, Replay files), at
+        most 16 MiB; or the same file as one JSON string (the operator page
+        sends it so). A request with Accept application/json is answered with
+        a summary in place of the output lines.
       parameters:
         - {name: trace, in: query, required: false, schema: {type: boolean}}
       requestBody:
@@ -244,12 +310,22 @@ paths:
         content:
           application/x-ndjson:
             schema: {type: string}
+          application/json:
+            schema: {type: string, description: the replay file as one JSON string}
       responses:
         "200":
-          description: one JSON line per stage per step, as goat-processors replay prints
+          description: one JSON line per stage per step, as goat-processors replay prints; or, with Accept application/json, the summary
           content:
             application/x-ndjson:
               schema: {type: string}
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lines: {type: integer, description: output lines}
+                  events: {type: object, description: '"STAGE EV" -> count'}
+                  now_ms: {type: [integer, "null"], description: the last tick that made system tracks}
+                  tracks: {type: array, items: {$ref: "#/components/schemas/Track"}}
         "400": {$ref: "#/components/responses/Error"}
   /v1/audit:
     get:
@@ -263,6 +339,56 @@ paths:
             application/json:
               schema: {type: array, items: {type: object}}
         "403": {$ref: "#/components/responses/Error"}
+  /v1/view:
+    get:
+      summary: everything the operator page shows, in one read (role read; CLI view)
+      responses:
+        "200":
+          description: the state, the pipeline with the packs each function may use, the system tracks, quality per source, the proposals, and the caller
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {$ref: "#/components/schemas/Status"}
+                  health: {type: object, properties: {healthy: {type: boolean}, detail: {type: string}}}
+                  pipeline:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        function: {type: string}
+                        pack: {type: string, description: the pack it runs now}
+                        packs: {type: array, items: {type: string}, description: every installed pack for this function}
+                  now_ms: {type: [integer, "null"]}
+                  tracks: {type: array, items: {$ref: "#/components/schemas/Track"}, description: at most 10000}
+                  tracks_total: {type: integer, description: how many system tracks there are}
+                  quality:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        source: {type: string}
+                        reports: {type: integer, description: reports received from it}
+                        measures: {type: [object, "null"], description: the measures of its latest quality event (spec/quality.md)}
+                        actions: {type: array, items: {type: object}, description: its quality actions now active (action-start events not yet ended)}
+                        entity_actions: {type: integer, description: how many of its objects have an active quality action}
+                  proposals: {type: array, items: {type: object}}
+                  you: {type: object, properties: {name: {type: string}, role: {type: string, enum: [read, operate]}, via: {type: string}}}
+  /ui:
+    get:
+      summary: the operator page, Fieldkit Processors (role read)
+      description: |
+        One HTML file with no outside assets (runner/fieldkit/processors.html).
+        Served with a Content-Security-Policy that allows nothing from
+        outside, calls to this origin only, and no framing. Each action on the
+        page is one CLI verb and one route of this API, answered with the
+        caller's own role.
+      responses:
+        "200":
+          description: the page
+          content:
+            text/html: {schema: {type: string}}
   /v1/routes:
     get:
       summary: every route with the role it needs (role read)
@@ -340,7 +466,9 @@ paths:
           description: a notification was received
   /v1/proposals:
     get:
-      summary: every settings proposal, pending and decided (role read; CLI proposals)
+      summary: the settings proposals, pending and decided, oldest first; the newest limit of them (role read; CLI proposals)
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, default: 1000}, description: "how many of the newest; more than 10000 is read as 10000; older proposals are in agents.proposals_file"}
       responses:
         "200":
           description: id, by, via, at_ms, function, pack, previous_pack, reason, state (pending, gating, applied, rejected, gate-failed, reverted), decided_by (an identity, or policy), gate (command, exit, passed, seconds, output_tail)

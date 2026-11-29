@@ -9,11 +9,17 @@ requests, no web fonts.
 | File | What it is |
 |---|---|
 | `index.html` | the page |
+| `contribute.html` | the page for outside contributors: validate on real data, compare a tracker, propose an improvement |
 | `assets/site.css` | its styles, light and dark (`prefers-color-scheme`) |
 | `assets/hero.js` | the copy buttons, and the hero's replay of one vector |
 | `assets/icon.svg` | the page icon |
 | `assets/from-tree/` | git-ignored; written by `build.py`: the figures from `docs/figures/` and the vector the hero replays |
 | `build.py` | copies `assets/from-tree/` and checks every number on the page against the tree |
+| `fitcheck.py` | run by `build.py`: loads the page in headless Chrome at 1440 and 390 px and fails when a command box is cut off |
+
+## Command and output boxes
+
+Every `<pre>` on the page is marked `data-box="command"` or `data-box="output"` (the hero's replay, `aria-hidden`, is exempt). A command box shows the whole command at any width: it wraps at spaces, each line of it a `<span class="ln">` with a hanging indent, and Copy copies the exact text. An output box fits at 1440 px with no sideways scroll. `fitcheck.py` checks both; it needs Chrome (`$CHROME`, or `google-chrome` / `chromium` on the path) and fails without one under CI.
 
 ## Preview
 
@@ -33,8 +39,9 @@ the key from the tree and fails if the page says something else.
 | `vectors` | scenario vectors | `ls packs/*/vectors/*.json \| wc -l` |
 | `traces` | trace records | the sum of `len(step["trace"])` over every step of every vector |
 | `packs` | settings packs | `ls packs/*/pack.def \| wc -l` |
-| `f1-random`, `gospa-random` | the `assign-time` row of the evaluation set's random scenarios: F1 with its 95 % interval, GOSPA | the first `assign-time` row of `docs/benchmark.md`, which `tools/bench/bench.py check` keeps current |
-| `f1-ties` | the packs equal to `assign-time` within the interval | the packs whose F1 interval on the evaluation set's random scenarios overlaps `assign-time`'s, from `docs/figures/bench/results.json` |
+| `f1-random`, `idf1-random`, `gospa-random` | `assign-time` on the evaluation set's random scenarios: F1 with its 95 % interval, IDF1, GOSPA | `docs/figures/bench/results.json`, which `tools/bench/bench.py check` keeps current |
+| `f1-ties` | the packs level with `assign-time` on F1 | the packs whose paired F1 interval against `assign-time` includes zero, from the same file |
+| `baseline-f1` | the outside baseline's F1 | the Stone Soup baseline on the same scenarios, from the same file |
 
 ## Agent interface statuses
 

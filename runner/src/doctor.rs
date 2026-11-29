@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use goat_correlator::json::{self, Json};
+use crate::json::{self, Json};
 
 use crate::config::{self, Config};
 
@@ -46,6 +46,9 @@ pub fn run(config_path: &Path) -> Vec<Finding> {
     let c = match config::load(config_path) {
         Ok(c) => {
             out.push(f("config", Level::Ok, format!("{} is valid", config_path.display()), ""));
+            for w in config::warnings(&c) {
+                out.push(f("config", Level::Warn, w, format!("edit {}, then restart the service", config_path.display())));
+            }
             for s in &c.pipeline {
                 out.push(f("pack", Level::Ok, format!("{} pack {} loads from {}", s.function, s.pack, c.pack_dir(s).display()), ""));
             }
@@ -62,6 +65,8 @@ pub fn run(config_path: &Path) -> Vec<Finding> {
     };
     out.extend(certificate_checks(&c));
     out.extend(fabric_checks(&c));
+    out.extend(file_checks(&c));
+    out.extend(c.api.mesh.as_ref().and_then(|m| m.crl.as_deref()).and_then(crl_check));
     out.extend(service_checks(Some(&c)));
     out
 }
@@ -105,7 +110,7 @@ fn certificate_checks(c: &Config) -> Vec<Finding> {
         }
         match parses(what, path) {
             Some(false) => {
-                out.push(f(&check, Level::Fail, format!("{} does not parse (openssl cannot read it)", path.display()), "ask the site's certificate authority for the file again, in PEM form"));
+                out.push(f(&check, Level::Fail, format!("{} does not parse", path.display()), "ask the site's certificate authority for the file again, in PEM form"));
                 continue;
             }
             _ => {}
@@ -184,11 +189,20 @@ fn readable_by(_: &Path, _: &User) -> Result<(), String> {
     Ok(())
 }
 
-/// Whether openssl reads the file as a certificate or a private key. None without openssl.
+/// Whether the file reads as a certificate (every one in it) or a private
+/// key, with the same libraries the service uses: no openssl needed, so the
+/// check also runs in the container image.
 fn parses(what: &str, path: &Path) -> Option<bool> {
-    let args: &[&str] = if what == "private_key" { &["pkey", "-noout", "-in"] } else { &["x509", "-noout", "-in"] };
-    let out = Command::new("openssl").args(args).arg(path).output().ok()?;
-    Some(out.status.success())
+    use rustls_pki_types::pem::PemObject;
+    if what == "private_key" {
+        return Some(rustls_pki_types::PrivateKeyDer::from_pem_file(path).is_ok());
+    }
+    Some(certificates(path).is_some_and(|c| !c.is_empty() && c.iter().all(|d| x509_parser::parse_x509_certificate(d.as_ref()).is_ok())))
+}
+
+fn certificates(path: &Path) -> Option<Vec<rustls_pki_types::CertificateDer<'static>>> {
+    use rustls_pki_types::pem::PemObject;
+    rustls_pki_types::CertificateDer::pem_file_iter(path).ok()?.collect::<Result<Vec<_>, _>>().ok()
 }
 
 #[cfg(unix)]
@@ -198,18 +212,22 @@ fn key_mode(path: &Path) -> Option<Finding> {
     (mode & 0o007 != 0).then(|| f("certificates: private_key", Level::Warn, format!("{} can be read by every user (mode {:o})", path.display(), mode & 0o777), format!("sudo chmod 0640 {}", path.display())))
 }
 
-/// Uses `openssl`, when the host has it, to read the certificate's end date.
+/// The earliest end date of the certificates in the file: a warning within
+/// 14 days, a failure once it has passed.
 fn expiry(check: &str, path: &Path) -> Option<Finding> {
-    let out = Command::new("openssl").args(["x509", "-noout", "-checkend", "1209600", "-in"]).arg(path).output().ok()?;
-    if out.status.success() {
-        return None;
-    }
-    let ended = Command::new("openssl").args(["x509", "-noout", "-checkend", "0", "-in"]).arg(path).output().ok()?;
-    Some(if ended.status.success() {
-        f(check, Level::Warn, format!("{} expires within 14 days", path.display()), "request a new certificate for this runner from the site's certificate authority")
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
+    let end = certificates(path)?
+        .iter()
+        .filter_map(|d| x509_parser::parse_x509_certificate(d.as_ref()).ok().map(|(_, x)| x.validity().not_after.timestamp()))
+        .min()?;
+    let fix = "request a new certificate for this runner from the site's certificate authority";
+    if end <= now {
+        Some(f(check, Level::Fail, format!("{} has expired", path.display()), fix))
+    } else if end - now <= 14 * 86_400 {
+        Some(f(check, Level::Warn, format!("{} expires within 14 days", path.display()), fix))
     } else {
-        f(check, Level::Fail, format!("{} has expired, or openssl cannot read it", path.display()), "request a new certificate for this runner from the site's certificate authority")
-    })
+        None
+    }
 }
 
 fn fabric_checks(c: &Config) -> Vec<Finding> {
@@ -235,10 +253,101 @@ fn fabric_checks(c: &Config) -> Vec<Finding> {
             out.push(f("fabric", Level::Fail, format!("{loc}: no TCP connection within 3 s"), "check that the router runs, that the mesh is up on this host, and that no firewall blocks the port"));
         }
     }
+    out.extend(output_peer_check(c));
     out
 }
 
+/// The output prefix `volatile/<peer>/...` is writable only when `<peer>` is
+/// the identity the fabric grants this runner, which is usually its
+/// certificate's common name. A router drops a write it does not allow
+/// without telling the writer, so say so here.
+pub fn output_peer_check(c: &Config) -> Option<Finding> {
+    c.outputs.fabric.as_ref()?;
+    let prefix = c.output_prefix();
+    let peer = prefix.strip_prefix("volatile/")?.split('/').next()?.to_string();
+    let certs = c.fabric.as_ref()?.tls.as_ref().and_then(|t| certificates(&t.certificate)).unwrap_or_default();
+    let cn = certs.first().and_then(|d| {
+        let (_, x) = x509_parser::parse_x509_certificate(d.as_ref()).ok()?;
+        let cn = x.subject().iter_common_name().next()?.as_str().ok()?.to_string();
+        Some(cn)
+    });
+    Some(match cn {
+        Some(cn) if cn == peer => f("output prefix", Level::Ok, format!("publishes under {prefix}; the certificate's name is {cn}"), ""),
+        // Neither peer nor prefix set: the peer is the site only by default,
+        // which is wrong for this certificate (typically a config kept from
+        // 0.5.0), so fail. A peer or a prefix set by hand: the operator chose
+        // it, so warn. The service's start log follows the same rule.
+        Some(cn) => {
+            let chosen = c.outputs.fabric.as_ref().is_some_and(|f| f.peer.is_some() || f.prefix.is_some());
+            f(
+                "output prefix",
+                if chosen { Level::Warn } else { Level::Fail },
+                format!("publishes under {prefix}, but the certificate's name is {cn}: a fabric that grants this runner writes only under volatile/{cn}/** drops, without an error, everything it publishes, and readers see nothing"),
+                format!("add `peer: {cn}` under outputs: fabric: in the config (or the identity the fabric's access rules grant this runner), then `sudo systemctl restart goat-processors`"),
+            )
+        }
+        None => f("output prefix", Level::Ok, format!("publishes under {prefix}"), ""),
+    })
+}
+
 /// Reads the status file the service writes after every tick.
+/// `api.mesh.crl`: it must read as a revocation list; one past its next
+/// update still applies, but the CA has likely issued a newer one.
+fn crl_check(path: &Path) -> Option<Finding> {
+    use rustls_pki_types::pem::PemObject;
+    let check = "certificates: api.mesh.crl";
+    let fix = "copy the CA's current revocation list (PEM) to the path in api.mesh.crl; the service reads it again on its own";
+    let ders = rustls_pki_types::CertificateRevocationListDer::pem_file_iter(path).ok().and_then(|i| i.collect::<Result<Vec<_>, _>>().ok()).unwrap_or_default();
+    let lists: Vec<_> = ders.iter().filter_map(|d| x509_parser::parse_x509_crl(d.as_ref()).ok().map(|(_, c)| c)).collect();
+    if lists.is_empty() || lists.len() != ders.len() {
+        return Some(f(check, Level::Fail, format!("{} does not read as a certificate revocation list (PEM)", path.display()), fix));
+    }
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok()?.as_secs() as i64;
+    if lists.iter().any(|c| c.next_update().is_some_and(|t| t.timestamp() < now)) {
+        return Some(f(check, Level::Warn, format!("{} is past its next update; the CA has likely issued a newer list", path.display()), fix));
+    }
+    let revoked: usize = lists.iter().map(|c| c.iter_revoked_certificates().count()).sum();
+    Some(f(check, Level::Ok, format!("{} reads; it revokes {revoked} certificate(s)", path.display()), ""))
+}
+
+/// A file the service appends to without a size limit that has grown past
+/// 1 GiB, and a disk holding one of those files that is 90% full or more.
+fn file_checks(c: &Config) -> Vec<Finding> {
+    let mut files: Vec<(&Path, Option<u64>, &str)> = vec![(&c.api.audit_file, c.api.audit_max_mb, "api.audit_max_mb")];
+    if let Some(f) = &c.outputs.file {
+        files.push((&f.path, f.max_mb, "outputs.file.max_mb"));
+    }
+    if let Some(r) = &c.record {
+        files.push((&r.path, r.max_mb, "record.max_mb"));
+    }
+    let mut out = Vec::new();
+    let mut disks_seen = Vec::new();
+    for (path, max, key) in files {
+        let Ok(m) = std::fs::metadata(path) else { continue };
+        if max.is_none() && m.len() > 1 << 30 {
+            out.push(f("files", Level::Warn, format!("{} is {} MiB and has no size limit", path.display(), m.len() >> 20), format!("set {key} (and how many copies to keep) in the config, then restart the service")));
+        }
+        if let Some((mount, pct)) = disk_use(path) {
+            if pct >= 90 && !disks_seen.contains(&mount) {
+                out.push(f("files", Level::Warn, format!("the disk holding {} ({mount}) is {pct}% full", path.display()), "free space there, or set size limits on the files the service writes (max_mb)"));
+                disks_seen.push(mount);
+            }
+        }
+    }
+    out
+}
+
+/// The mount point and percentage used of the disk holding `path`, from
+/// `df`. None where `df` is missing (the container image).
+fn disk_use(path: &Path) -> Option<(String, u32)> {
+    let o = Command::new("df").args(["--output=target,pcent"]).arg(path).output().ok()?;
+    let text = String::from_utf8_lossy(&o.stdout);
+    let line = text.lines().nth(1)?;
+    let mut parts = line.split_whitespace();
+    let (target, pct) = (parts.next()?, parts.next()?);
+    Some((target.to_string(), pct.trim_end_matches('%').parse().ok()?))
+}
+
 pub fn read_status(path: &Path) -> Option<Json> {
     json::parse(&std::fs::read_to_string(path).ok()?).ok()
 }
@@ -283,10 +392,16 @@ fn service_checks(c: Option<&Config>) -> Vec<Finding> {
     } else {
         out.push(f("input", Level::Ok, format!("{rin} reports read, {} passed every stage", cnt("reports_out")), ""));
     }
-    for (k, why) in [("unreadable", "inputs that were not a report"), ("output_errors", "outputs that could not be written or published")] {
+    let journal = format!("sudo journalctl -u {SERVICE} names the first ones");
+    let behind = "the inputs sent faster than the pipeline ran: check the host's load, and the rate of the sources (goat-processors metrics)".to_string();
+    for (k, why, fix) in [
+        ("unreadable", "inputs that were not a report, or held a value out of range", &journal),
+        ("output_errors", "outputs that could not be written or published", &journal),
+        ("dropped_backlog", "reports dropped because the service was behind its inputs", &behind),
+    ] {
         let n = cnt(k);
         if n > 0 {
-            out.push(f("service", Level::Warn, format!("{n} {why}"), format!("sudo journalctl -u {SERVICE} names the first ones")));
+            out.push(f("service", Level::Warn, format!("{n} {why}"), fix.clone()));
         }
     }
     if c.api.enabled {
@@ -347,4 +462,55 @@ pub fn to_text(findings: &[Finding]) -> String {
         Level::Fail => "\nNOT HEALTHY: fix each FAIL line above, then run doctor again\n",
     });
     s
+}
+
+#[cfg(test)]
+mod certificate_tests {
+    use super::*;
+
+    // Test certificates, made once with openssl and kept here so the test
+    // needs no openssl: one that ended on 2 January 2020, one valid to 2099.
+    const ENDED: &str = "-----BEGIN CERTIFICATE-----
+MIIBgzCCASmgAwIBAgIUe4HkrnGj9vnrIxP/4WJAOXjDNoswCgYIKoZIzj0EAwIw
+FzEVMBMGA1UEAwwMZXhwaXJlZC10ZXN0MB4XDTIwMDEwMTAwMDAwMFoXDTIwMDEw
+MjAwMDAwMFowFzEVMBMGA1UEAwwMZXhwaXJlZC10ZXN0MFkwEwYHKoZIzj0CAQYI
+KoZIzj0DAQcDQgAERN2bzn0XDxIFLJd+4OJVvlcVYOn14n8OZDDGt77LNSPBYo7c
+3vrCsYbRID/T9AJWemKafdb5XepuRzzMUi8v6aNTMFEwHQYDVR0OBBYEFGi9UihO
+pW0GYa7LG57JB03Y750OMB8GA1UdIwQYMBaAFGi9UihOpW0GYa7LG57JB03Y750O
+MA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIgZp43aCp93AR9khB9
+bntIc0kteRRurHPz2lY7r8G6O3cCIQD3CREwhBierDan5IsBpP346I2ZDJ0W5vgX
+8DdtP6tB3g==
+-----END CERTIFICATE-----\n";
+    const VALID: &str = "-----BEGIN CERTIFICATE-----
+MIIBgjCCASegAwIBAgIUdU0eS2vzi4PBlVPsgIeWavr8aHQwCgYIKoZIzj0EAwIw
+FTETMBEGA1UEAwwKdmFsaWQtdGVzdDAgFw0yNTAxMDEwMDAwMDBaGA8yMDk5MTIz
+MTAwMDAwMFowFTETMBEGA1UEAwwKdmFsaWQtdGVzdDBZMBMGByqGSM49AgEGCCqG
+SM49AwEHA0IABETdm859Fw8SBSyXfuDiVb5XFWDp9eJ/DmQwxre+yzUjwWKO3N76
+wrGG0SA/0/QCVnpimn3W+V3qbkc8zFIvL+mjUzBRMB0GA1UdDgQWBBRovVIoTqVt
+BmGuyxueyQdN2O+dDjAfBgNVHSMEGDAWgBRovVIoTqVtBmGuyxueyQdN2O+dDjAP
+BgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0kAMEYCIQDRUP24505QTQrGdYuP
+G5zlVOH0KpWH97n+C6srELNv1QIhANEgDVBNPe07tgMKWsNyhfoHrSEwiayBjwRM
+q5EKZ2Py
+-----END CERTIFICATE-----\n";
+
+    fn file(name: &str, text: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("doctor-cert-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join(name);
+        std::fs::write(&p, text).unwrap();
+        p
+    }
+
+    #[test]
+    fn certificates_are_read_without_openssl() {
+        let (ended, valid) = (file("ended.pem", ENDED), file("valid.pem", VALID));
+        let bad = file("bad.pem", "-----BEGIN CERTIFICATE-----\nbm90IGEgY2VydGlmaWNhdGU=\n-----END CERTIFICATE-----\n");
+        assert_eq!(parses("certificate", &valid), Some(true));
+        assert_eq!(parses("certificate", &bad), Some(false));
+        assert_eq!(parses("private_key", &valid), Some(false));
+        assert!(expiry("certificates: certificate", &valid).is_none());
+        let e = expiry("certificates: certificate", &ended).expect("an ended certificate is reported");
+        assert!(matches!(e.level, Level::Fail), "{:?}", e.detail);
+        assert!(e.detail.contains("has expired"));
+    }
 }

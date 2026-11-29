@@ -126,7 +126,7 @@
      "pass": true,
      "stage": "gate",
      "test": "mahalanobis",
-     "value": 1.8348629751307446
+     "value": 1.8348629751307433
     },
     {
      "a": "adsb/A7",
@@ -227,7 +227,7 @@
      "pass": true,
      "stage": "gate",
      "test": "mahalanobis",
-     "value": 3.3825928775493668
+     "value": 3.3825928775493663
     },
     {
      "a": "radar-1/T1",
@@ -291,7 +291,7 @@
      "pass": true,
      "stage": "rank",
      "test": "rank",
-     "value": 3.3825928775493668
+     "value": 3.3825928775493663
     }
    ]
   },
@@ -317,7 +317,7 @@
      "pass": true,
      "stage": "hold",
      "test": "mahalanobis",
-     "value": 2.446015357304979
+     "value": 2.4460153573049794
     }
    ]
   },

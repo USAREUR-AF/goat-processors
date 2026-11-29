@@ -3,7 +3,7 @@
 # Every key is explained in /usr/share/doc/goat-processors/README.md, Configure.
 
 # This runner's name and its site. Letters, digits, - and _ only.
-# They form the default output prefix: data/processed/<site>/<name>.
+# The output prefix below is built from them.
 name: processors-1
 site: CHANGE-ME
 
@@ -40,7 +40,21 @@ pipeline:
   - function: quality
     pack: quality-feed
 
-# What the runner publishes, under data/processed/<site>/<name>/.
+# What the runner publishes: a fixed set of keys (tracks, quality, events,
+# status) under volatile/<peer>/stream/processors/<name>/, goat's class for
+# live data that routers pass on and never store. <peer> is the identity the
+# fabric lets this runner write under, usually its certificate's common name;
+# it is the site unless you set it here.
 outputs:
   fabric:
+    # peer: site-a-processors-1
     trace: false
+
+# The API (README.md, "The API, and who may use it") writes every change and
+# every refused request to its audit log. It takes at most 640 MiB on disk:
+# past audit_max_mb MiB the log is renamed and a new one starts, and
+# audit_keep older copies are kept (the current file and 9 copies of 64 MiB).
+# Without a limit, config check warns.
+api:
+  audit_max_mb: 64
+  audit_keep: 9

@@ -273,7 +273,7 @@
      "pass": false,
      "stage": "gate",
      "test": "mahalanobis",
-     "value": 61.17016993245532
+     "value": 61.170169932455345
     }
    ]
   },
@@ -333,7 +333,7 @@
      "pass": false,
      "stage": "gate",
      "test": "mahalanobis",
-     "value": 62.88441987720279
+     "value": 62.884419877202824
     }
    ]
   },
@@ -393,7 +393,7 @@
      "pass": false,
      "stage": "gate",
      "test": "mahalanobis",
-     "value": 64.65871631539582
+     "value": 64.65871631539585
     }
    ]
   },

@@ -9,11 +9,20 @@ line per call, and exits 1 when a read tool fails.
 
 The same calls work from any MCP client: point it at http://127.0.0.1:8470/mcp
 (Streamable HTTP), or run `goat-processors mcp` as a stdio server.
+
+It speaks MCP 2026-07-28: no initialize handshake; it asks server/discover what
+the server is, and every request names its protocol version and capabilities in
+params._meta and the MCP-Protocol-Version header.
 """
 import argparse
 import json
 import sys
 import urllib.request
+
+PROTOCOL = "2026-07-28"
+META = {"io.modelcontextprotocol/protocolVersion": PROTOCOL,
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": {"name": "goat-processors-reference-client", "version": "1"}}
 
 
 class Client:
@@ -21,13 +30,14 @@ class Client:
         self.url, self.token, self.next_id = url, token, 1
 
     def rpc(self, method, params=None):
-        msg = {"jsonrpc": "2.0", "method": method, "params": params or {}}
+        msg = {"jsonrpc": "2.0", "method": method, "params": dict(params or {}, _meta=META)}
         notify = method.startswith("notifications/")
         if not notify:
             msg["id"] = self.next_id
             self.next_id += 1
         req = urllib.request.Request(self.url, data=json.dumps(msg).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", "Accept": "application/json"})
+                                     headers={"Content-Type": "application/json", "Accept": "application/json",
+                                              "MCP-Protocol-Version": PROTOCOL})
         if self.token:
             req.add_header("Authorization", "Bearer " + self.token)
         with urllib.request.urlopen(req, timeout=60) as r:
@@ -55,11 +65,12 @@ def main():
     token = open(a.token_file).read().strip() if a.token_file else None
     c = Client(a.url, token)
 
-    init = c.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                "clientInfo": {"name": "goat-processors-reference-client", "version": "1"}})
-    c.rpc("notifications/initialized")
+    found = c.rpc("server/discover")
+    if PROTOCOL not in found["supportedVersions"]:
+        sys.exit(f"the server does not speak MCP {PROTOCOL}: {found['supportedVersions']}")
+    info = found["_meta"]["io.modelcontextprotocol/serverInfo"]
     tools = c.rpc("tools/list")["tools"]
-    print(f"server {init['serverInfo']['name']} {init['serverInfo']['version']}, protocol {init['protocolVersion']}, {len(tools)} tools")
+    print(f"server {info['name']} {info['version']}, protocol {PROTOCOL}, {len(tools)} tools")
 
     # Arguments for the tools that need them, taken from the runner itself.
     _, tracks = c.call("tracks")
