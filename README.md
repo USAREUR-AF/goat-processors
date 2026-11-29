@@ -38,8 +38,8 @@ track processing](docs/what-is-different.md).
 
 | Function | What it does | Specification | Packs | Vectors | Status |
 |---|---|---|---:|---:|---|
-| correlate | decides which tracks from different sources describe the same object, groups them, and outputs one estimate per group. This row is the per-report method, `confirm`: each new report is tested, and a pair is grouped after passing on two reports in a row | [correlate.md](spec/correlate.md) 0.8 | 6 | 29 | Built in seven languages |
-| correlate, method assign | the per-tick method, `assign`: at each tick, places all of one source's tracks at once into one output track per object (a system track) by the least total cost, and combines the members' positions weighted by their uncertainty | [correlate-assign.md](spec/correlate-assign.md) 0.6 | 6 | 27 | Built in seven languages |
+| correlate | decides which tracks from different sources describe the same object, groups them, and outputs one estimate per group. This row is the per-report method, `confirm`: each new report is tested, and a pair is grouped after passing on two reports in a row | [correlate.md](spec/correlate.md) 1.0 | 8 | 32 | Built in seven languages |
+| correlate, method assign | the per-tick method, `assign`: at each tick, places all of one source's tracks at once into one output track per object (a system track) by the least total cost, and combines the members' positions weighted by their uncertainty | [correlate-assign.md](spec/correlate-assign.md) 0.7 | 6 | 27 | Built in seven languages |
 | fuse | combines the tracks of one group (those whose reports carry the same `fuse.group` key) into one estimate: weighted by each member's uncertainty (inverse variance), or by covariance intersection when members may share an error, or by taking the best, highest-priority or latest member; each other attribute (identity, for example) by its own rule | [fuse.md](spec/fuse.md) 0.2 | 5 | 16 | Built in seven languages |
 | filter | keeps or drops each report by the first matching rule: inside or outside a circle or polygon, within a distance of a reference such as own ship, by environment, affiliation, source, identity or any key, and thins a feed by interval | [filter.md](spec/filter.md) 0.1 | 3 | 27 | Built in seven languages |
 | quality | measures each track and each source from its reports (time between updates, age, latency, how far reports fall from the track's prediction in units of the reported error, the speed implied by successive positions against the reported speed, reports out of order, missing keys, lateness against the other sources, and the clock error and clock state the source reports) and applies the action a rule attaches to a measure: mark, downgrade, drop or alert | [quality.md](spec/quality.md) 0.2 | 4 | 22 | Built in seven languages |
@@ -68,12 +68,14 @@ its 95 % interval. Two packs differ only where the paired test of the
 
 | Pack | Method | What it does | Adds over the pack it extends | F1, 500 random scenarios (95 % interval) |
 |---|---|---|---|---|
-| [`gnn`](packs/correlate-gnn/pack.def) | `confirm` | pairs two tracks when one lies inside the other's predicted 99 % uncertainty region and they agree on course, speed and height, on two reports in a row; the nearest candidate wins | the base of the per-report packs: a statistical gate, a test of the distance between two tracks measured in units of their combined uncertainty | 0.817 (0.801 to 0.831) |
+| [`gnn`](packs/correlate-gnn/pack.def) | `confirm` | pairs two tracks when one lies inside the other's predicted 99 % uncertainty region and they agree on course, speed and height, on two reports in a row; the nearest candidate wins | the base of the per-report packs: a statistical gate, a test of the distance between two tracks measured in units of their combined uncertainty | 0.816 (0.801 to 0.831) |
 | [`gnn-imm`](packs/correlate-gnn-imm/pack.def) | `confirm` | as gnn, with a second motion model for turning or accelerating targets | `gnn`: a two-model filter, so a turning target stays inside its predicted region | 0.866 (0.851 to 0.878) |
 | [`gnn-restart`](packs/correlate-gnn-restart/pack.def) | `confirm` | as gnn, restarting a track's motion filter when a report lands far outside its prediction | `gnn`: recovery when a sensor's track number moves to another object | 0.845 (0.830 to 0.859) |
-| [`gnn-time`](packs/correlate-gnn-time/pack.def) | `confirm` | as gnn, widening the uncertainty of the sources whose clock is known to be off (radar-1 and beacon2, 500 ms); in the benchmark only the time scenarios have such a source | `gnn`: time quality: a clock error becomes position uncertainty | 0.817 (0.801 to 0.831) |
-| [`window`](packs/correlate-window/pack.def) | `confirm` | pairs two tracks whose distance is under a fixed window that grows with both tracks' reported error | `gnn`: a distance window in place of the statistical gate, which tolerates a sensor with a fixed position bias | 0.927 (0.922 to 0.933) |
-| [`distance`](packs/correlate-distance/pack.def) | `confirm` | pairs two tracks closer than 200 m, for feeds that report no error; tracks of one source may pair; the output follows the latest report | `gnn`: plain distance, for sources with no error estimate | 0.792 (0.774 to 0.808) |
+| [`gnn-time`](packs/correlate-gnn-time/pack.def) | `confirm` | as gnn, widening the uncertainty of the sources whose clock is known to be off (radar-1 and beacon2, 500 ms); in the benchmark only the time scenarios have such a source | `gnn`: time quality: a clock error becomes position uncertainty | 0.816 (0.801 to 0.831) |
+| [`gnn-priority`](packs/correlate-gnn-priority/pack.def) | `confirm` | as gnn, reporting each output track from its highest-priority source (radar-1 before ais) | `gnn`: a source-priority output in place of the fused estimate | not scored |
+| [`gnn-state`](packs/correlate-gnn-state/pack.def) | `confirm` | as gnn, with one chi-square test on position, velocity and height together in place of the course, speed and height tests | `gnn`: the full-state track-to-track statistic | not scored |
+| [`sprt`](packs/correlate-sprt/pack.def) | `confirm` | pairs two tracks once the evidence that they are one object, added up report by report, passes a bound set by 1 % false and 1 % missed pairings, and releases them below the lower bound; tracks go stale after five times their source's usual update interval; the output combines the members by their uncertainty | the sequential likelihood-ratio test (Wald) in place of two passes in a row and a hold | 0.908 (0.894 to 0.920) |
+| [`distance`](packs/correlate-distance/pack.def) | `confirm` | pairs two tracks closer than 200 m, for feeds that report no error; tracks of one source may pair; the output follows the latest report | `gnn`: plain distance, for sources with no error estimate | 0.793 (0.776 to 0.809) |
 | [`assign`](packs/correlate-assign/pack.def) | `assign` | at each tick, places each source's tracks into one output track per object by the least total cost, and combines the members' positions weighted by their uncertainty | the base of the assignment packs | 0.688 (0.664 to 0.711) |
 | [`assign-imm`](packs/correlate-assign-imm/pack.def) | `assign` | as assign, with a second motion model for turning or accelerating targets | `assign`: the two-model filter | 0.767 (0.744 to 0.789) |
 | [`assign-window`](packs/correlate-assign-window/pack.def) | `assign` | as assign, keeping up to three candidate histories over two ticks before committing | `assign`: a multi-frame window | 0.676 (0.653 to 0.699) |
@@ -81,7 +83,7 @@ its 95 % interval. Two packs differ only where the paired test of the
 | [`assign-full`](packs/correlate-assign-full/pack.def) | `assign` | as assign-bias, with filter restart, the two-tick window with a margin, and a 20 s stale time | `assign-bias`: every option of assign 0.5 together | 0.947 (0.936 to 0.957) |
 | [`assign-time`](packs/correlate-assign-time/pack.def) | `assign` | as assign-full, also fitting a clock offset for each pair of sources | `assign-full`: clock offset: a lag along the track that grows with speed is read as a clock error, not a position bias | 0.947 (0.936 to 0.957) |
 
-**Default: `assign-time`**, the pack the runner ships. Every number here is from the evaluation set, with its 95 % interval in brackets; one pack is better than another only where the paired test of [docs/benchmark.md](docs/benchmark.md#how-better-is-decided) shows it; "level with" means it shows no difference. F1 on the 500 random scenarios: 0.947 (0.936 to 0.957), level with the highest, `assign-full` 0.947 (0.936 to 0.957). In 6 of the 8 scenario families it is highest or level with the highest: formation, crossing, maneuver, sensor problems, clutter, track management. It is below in mixed domains (`assign-bias` 0.999 (0.998 to 1.000) against 0.998 (0.997 to 0.999)); recorded ships (`assign-bias` 0.999 (0.999 to 1.000) against 0.999 (0.998 to 1.000)). Its position error (GOSPA, a mean position error that also charges missed and false tracks) on the random set is 255 m (235 to 276), level with the lowest. Its weak point is identity swaps (an object's output track changing to another): 428 (336 to 537) on the random set, against `window` 120 (99 to 143) to `gnn` 369 (306 to 429) for the per-report packs, so the `confirm` method stays selectable.
+**Default: `assign-time`**, the pack the runner ships. Every number here is from the evaluation set, with its 95 % interval in brackets; one pack is better than another only where the paired test of [docs/benchmark.md](docs/benchmark.md#how-better-is-decided) shows it; "level with" means it shows no difference. F1 on the 500 random scenarios: 0.947 (0.936 to 0.957), level with the highest, `assign-full` 0.947 (0.936 to 0.957). In 4 of the 8 scenario families it is highest or level with the highest: formation, maneuver, sensor problems, track management. It is below in crossing (`sprt` 1.000 (1.000 to 1.000) against 0.990 (0.976 to 0.999)); clutter (`sprt` 0.992 (0.988 to 0.996) against 0.985 (0.977 to 0.992)); mixed domains (`sprt` 1.000 (1.000 to 1.000) against 0.998 (0.997 to 0.999)); recorded ships (`sprt` 1.000 (1.000 to 1.000) against 0.999 (0.998 to 1.000)). Its position error (GOSPA, a mean position error that also charges missed and false tracks) on the random set is 255 m (235 to 276), level with the lowest. Its weak point is identity swaps (an object's output track changing to another): 428 (336 to 537) on the random set, against `gnn-imm` 224 (181 to 276) to `gnn` 370 (307 to 430) for the per-report packs, so the `confirm` method stays selectable.
 
 ## Quick start
 
@@ -149,7 +151,7 @@ entry and every choice:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/figures/seven-engines-dark.svg">
-  <img alt="121 scenario vectors (838 steps, 4333 trace records) and 218 load vectors sit at the center. The specification and the decisions each generator under tools/ states by hand are the reference; the Rust engine computes every vector, and a vector is accepted only when all seven engines (Python, Rust, Go, Java, C++, Erlang, Zig) agree. Each engine is written from the specification and the vectors alone and must reproduce every event, trace record and final snapshot." src="docs/figures/seven-engines-light.svg">
+  <img alt="124 scenario vectors (867 steps, 4426 trace records) and 235 load vectors sit at the center. The specification and the decisions each generator under tools/ states by hand are the reference; the Rust engine computes every vector, and a vector is accepted only when all seven engines (Python, Rust, Go, Java, C++, Erlang, Zig) agree. Each engine is written from the specification and the vectors alone and must reproduce every event, trace record and final snapshot." src="docs/figures/seven-engines-light.svg">
 </picture>
 
 The specification and the hand-stated decisions are the reference; every
@@ -164,15 +166,15 @@ the vector is changed only through the specification.
 
 | Language | Engine | Lines of source | Runs every vector with |
 |---|---|---:|---|
-| Python | [`engines/python`](engines/python) | 3,389 | `cd engines/python && PYTHONPATH=src python3 -m unittest discover -s tests` |
-| Rust | [`engines/rust`](engines/rust) | 7,470 | `cd engines/rust && cargo test` |
-| Go | [`engines/go`](engines/go) | 6,134 | `cd engines/go && go test ./...` |
-| Java | [`engines/java`](engines/java) | 5,476 | `engines/java/build.sh` |
-| C++ | [`engines/cpp`](engines/cpp) | 5,762 | `cmake -S engines/cpp -B build/cpp && cmake --build build/cpp && ctest --test-dir build/cpp` |
-| Erlang | [`engines/erlang`](engines/erlang) | 3,838 | `engines/erlang/run_tests` |
-| Zig | [`engines/zig`](engines/zig) | 7,751 | `cd engines/zig && zig build test` |
+| Python | [`engines/python`](engines/python) | 3,665 | `cd engines/python && PYTHONPATH=src python3 -m unittest discover -s tests` |
+| Rust | [`engines/rust`](engines/rust) | 7,961 | `cd engines/rust && cargo test` |
+| Go | [`engines/go`](engines/go) | 6,504 | `cd engines/go && go test ./...` |
+| Java | [`engines/java`](engines/java) | 5,823 | `engines/java/build.sh` |
+| C++ | [`engines/cpp`](engines/cpp) | 6,102 | `cmake -S engines/cpp -B build/cpp && cmake --build build/cpp && ctest --test-dir build/cpp` |
+| Erlang | [`engines/erlang`](engines/erlang) | 4,153 | `engines/erlang/run_tests` |
+| Zig | [`engines/zig`](engines/zig) | 8,223 | `cd engines/zig && zig build test` |
 
-Each engine runs all 121 scenario vectors (838 steps, 4,333 trace records) and 218 load vectors (pack files every engine must accept, or must refuse) on every pull request and every push to `main`.
+Each engine runs all 124 scenario vectors (867 steps, 4,426 trace records) and 235 load vectors (pack files every engine must accept, or must refuse) on every pull request and every push to `main`.
 
 ## Benchmark
 
@@ -205,18 +207,18 @@ names are explained in [Methods and packs](#methods-and-packs).
 
 | Pack | F1, 500 random | IDF1 | F1 per family, lowest | Completeness | Spuriousness | Identity swaps | GOSPA, m |
 |---|---:|---:|---|---:|---:|---:|---:|
-| [`gnn`](#methods-and-packs) | 0.817<br>(0.801 to 0.831) | 0.613 | 0.777 (formation) | 0.995 | 0.202 | 369<br>(306 to 429) | 405<br>(385 to 425) |
-| [`window`](#methods-and-packs) | 0.927<br>(0.922 to 0.933) | 0.759 | 0.775 (formation) | 0.988 | 0.202 | 120<br>(99 to 143) | 317<br>(299 to 334) |
-| [`distance`](#methods-and-packs) | 0.792<br>(0.774 to 0.808) | 0.633 | 0.728 (sensor problems) | 0.996 | 0.242 | 280<br>(238 to 323) | 427<br>(408 to 448) |
+| [`gnn`](#methods-and-packs) | 0.816<br>(0.801 to 0.831) | 0.613 | 0.778 (formation) | 0.995 | 0.202 | 370<br>(307 to 430) | 405<br>(386 to 425) |
+| [`distance`](#methods-and-packs) | 0.793<br>(0.776 to 0.809) | 0.633 | 0.728 (sensor problems) | 0.996 | 0.242 | 278<br>(237 to 320) | 424<br>(405 to 445) |
 | [`assign`](#methods-and-packs) | 0.688<br>(0.664 to 0.711) | 0.605 | 0.748 (sensor problems) | 0.997 | 0.194 | 1487<br>(1335 to 1659) | 473<br>(452 to 494) |
-| [`gnn-imm`](#methods-and-packs) | 0.866<br>(0.851 to 0.878) | 0.700 | 0.898 (track management) | 0.996 | 0.182 | 223<br>(181 to 273) | 354<br>(333 to 373) |
+| [`gnn-imm`](#methods-and-packs) | 0.866<br>(0.851 to 0.878) | 0.700 | 0.898 (track management) | 0.996 | 0.182 | 224<br>(181 to 276) | 354<br>(333 to 373) |
 | [`assign-imm`](#methods-and-packs) | 0.767<br>(0.744 to 0.789) | 0.658 | 0.890 (sensor problems) | 0.999 | 0.169 | 1934<br>(1659 to 2255) | 409<br>(387 to 432) |
 | [`assign-window`](#methods-and-packs) | 0.676<br>(0.653 to 0.699) | 0.602 | 0.740 (sensor problems) | 0.988 | 0.192 | 2146<br>(1941 to 2375) | 474<br>(453 to 495) |
 | [`assign-bias`](#methods-and-packs) | 0.893<br>(0.879 to 0.904) | 0.754 | 0.897 (track management) | 0.999 | 0.197 | 753<br>(660 to 871) | 324<br>(304 to 343) |
 | [`assign-full`](#methods-and-packs) | 0.947<br>(0.936 to 0.957) | 0.817 | 0.945 (sensor problems) | 1.000 | 0.173 | 421<br>(323 to 535) | 255<br>(235 to 276) |
-| [`gnn-restart`](#methods-and-packs) | 0.845<br>(0.830 to 0.859) | 0.637 | 0.805 (formation) | 0.999 | 0.168 | 356<br>(297 to 416) | 374<br>(355 to 394) |
+| [`gnn-restart`](#methods-and-packs) | 0.845<br>(0.830 to 0.859) | 0.636 | 0.805 (formation) | 0.999 | 0.168 | 357<br>(299 to 418) | 374<br>(355 to 395) |
 | [`assign-time`](#methods-and-packs) | 0.947<br>(0.936 to 0.957) | 0.819 | 0.965 (formation) | 1.000 | 0.173 | 428<br>(336 to 537) | 255<br>(235 to 276) |
-| [`gnn-time`](#methods-and-packs) | 0.817<br>(0.801 to 0.831) | 0.613 | 0.777 (formation) | 0.995 | 0.202 | 369<br>(306 to 429) | 405<br>(385 to 425) |
+| [`gnn-time`](#methods-and-packs) | 0.816<br>(0.801 to 0.831) | 0.613 | 0.778 (formation) | 0.995 | 0.202 | 370<br>(307 to 430) | 405<br>(386 to 425) |
+| [`sprt`](#methods-and-packs) | 0.908<br>(0.894 to 0.920) | 0.719 | 0.929 (sensor problems) | 0.998 | 0.185 | 242<br>(165 to 338) | 306<br>(285 to 326) |
 | [`stonesoup-gnn`](docs/benchmark.md#outside-baseline) (outside baseline) | 0.714<br>(0.687 to 0.741) | 0.595 | 0.594 (sensor problems) | 0.999 | 0.143 | 15761<br>(14290 to 17211) | 460<br>(437 to 484) |
 
 All numbers are from the evaluation set (660 scenarios, held-out seeds); brackets are 95 % bootstrap intervals. Every measure but the per-family F1 is over the random scenarios; every family, measure and source is in [docs/benchmark.md](docs/benchmark.md).
@@ -247,7 +249,7 @@ goes into a pipeline: [docs/real-feeds.md](docs/real-feeds.md).
 | Path | What |
 |---|---|
 | [`spec/`](spec/) | one specification per function, the shared [vector format](spec/vector-format.md), load vectors |
-| [`packs/`](packs/) | 24 rule packs, each with its `pack.def` and its scenario vectors (121 in all) |
+| [`packs/`](packs/) | 26 rule packs, each with its `pack.def` and its scenario vectors (124 in all) |
 | [`engines/`](engines/) | one independent engine per language, each with its test runner |
 | [`tools/`](tools/) | the vector generators, the replay viewer (`explain/`), the benchmark (`bench/`), the performance harness (`perf/`), the performance review tool (`review/`), the feed check (`feeds/`), the research prototypes (`research/`), this README's generator (`readme/`) |
 | [`runner/`](runner/) | the runner: a service for Ubuntu 24.04 that runs a pipeline of the functions on the goat fabric, with its `.deb`, [install guide](runner/INSTALL.md) and [deploy contract](runner/DEPLOY-CONTRACT.md) |
