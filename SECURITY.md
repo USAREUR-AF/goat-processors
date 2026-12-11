@@ -29,6 +29,19 @@ In scope: the seven engines, the tools and the packs in this repository. Example
 
 Out of scope: the standards and upstream projects the packs are written from (report those to their publishers, and tell us too if a pack here is affected); a private overlay you do not own.
 
+## Safe harbor
+
+If you research and report a vulnerability in good faith under this policy, we consider your research authorized. We will not pursue or support legal action against you for it. If a third party takes action against you for research that followed this policy, we will make known that it was authorized.
+
+Good faith means you:
+
+- test only the code and release artifacts in this repository, or a goatnet you run yourself;
+- stop once you have shown the vulnerability, and access, change or keep no data beyond what shows it;
+- do not degrade any service, and do not test a deployment you do not own;
+- keep the details private until the advisory is published.
+
+A goat deployment belongs to its operator, whose own policy decides whether you may test it.
+
 ## Supported versions
 
 Before 1.0, the latest commit on `main` is supported. Fixes are merged to `main`.
