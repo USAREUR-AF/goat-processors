@@ -14,13 +14,13 @@ Evaluation set, 500 random scenarios. Packs in order of pairwise F1. **Bold**: t
 |---|---|---|---|---|---|---|---|
 | [assign-full](../README.md#methods-and-packs) | **0.947 (0.936 to 0.957)** | **0.817** | **1.000** | 0.173 | **0.919** | **255.3** | 2 worse |
 | **[assign-time](../README.md#methods-and-packs)** | **0.947 (0.936 to 0.957)** | **0.819** | **1.000** | 0.173 | **0.922** | **255.4** | the default |
-| [window](../README.md#methods-and-packs) | 0.927 (0.922 to 0.933) | 0.759 | 0.988 | 0.202 | 0.857 | 316.6 | 1 better, 8 worse |
+| [sprt](../README.md#methods-and-packs) | 0.908 (0.894 to 0.920) | 0.719 | 0.998 | 0.185 | 0.836 | 305.6 | 1 better, 8 worse |
 | [assign-bias](../README.md#methods-and-packs) | 0.893 (0.879 to 0.904) | 0.754 | 0.999 | 0.197 | 0.879 | 323.8 | 10 worse |
 | [gnn-imm](../README.md#methods-and-packs) | 0.866 (0.851 to 0.878) | 0.700 | 0.996 | 0.182 | 0.812 | 353.7 | 1 better, 9 worse |
-| [gnn-restart](../README.md#methods-and-packs) | 0.845 (0.830 to 0.859) | 0.637 | 0.999 | 0.168 | 0.749 | 374.1 | 8 worse |
-| [gnn](../README.md#methods-and-packs) | 0.817 (0.801 to 0.831) | 0.613 | 0.995 | 0.202 | 0.739 | 404.6 | 9 worse |
-| [gnn-time](../README.md#methods-and-packs) | 0.817 (0.801 to 0.831) | 0.613 | 0.995 | 0.202 | 0.739 | 404.6 | 9 worse |
-| [distance](../README.md#methods-and-packs) | 0.792 (0.774 to 0.808) | 0.633 | 0.996 | 0.242 | 0.793 | 427.1 | 1 better, 9 worse |
+| [gnn-restart](../README.md#methods-and-packs) | 0.845 (0.830 to 0.859) | 0.636 | 0.999 | 0.168 | 0.749 | 374.3 | 8 worse |
+| [gnn](../README.md#methods-and-packs) | 0.816 (0.801 to 0.831) | 0.613 | 0.995 | 0.202 | 0.739 | 404.8 | 9 worse |
+| [gnn-time](../README.md#methods-and-packs) | 0.816 (0.801 to 0.831) | 0.613 | 0.995 | 0.202 | 0.739 | 404.8 | 9 worse |
+| [distance](../README.md#methods-and-packs) | 0.793 (0.776 to 0.809) | 0.633 | 0.996 | 0.242 | 0.792 | 424.4 | 1 better, 9 worse |
 | [assign-imm](../README.md#methods-and-packs) | 0.767 (0.744 to 0.789) | 0.658 | 0.999 | 0.169 | 0.803 | 409.3 | 9 worse |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | 0.714 (0.687 to 0.741) | 0.595 | 0.999 | **0.143** | 0.630 | 460.2 | 1 better, 9 worse |
 | [assign](../README.md#methods-and-packs) | 0.688 (0.664 to 0.711) | 0.605 | 0.997 | 0.194 | 0.747 | 472.7 | 10 worse |
@@ -112,7 +112,7 @@ python3 -m venv .venv && .venv/bin/pip install -r tools/baselines/requirements.t
 .venv/bin/python -I tools/bench/bench.py report --baselines
 ```
 
-The tuning set took 2 min in 14 processes on the benchmark machine; the evaluation set 2 min. `report` writes `docs/figures/bench/results.json` and this page; `diff` compares two results files with the paired test. The evaluation set needs the private seeds: the maintainer runs it, and anyone can run it once the seeds are published. To score your own tracker on the same scenarios, see [Compare your tracker](../reviews/README.md#compare-your-tracker).
+The tuning set took 3 min in 12 processes on the benchmark machine; the evaluation set 3 min. `report` writes `docs/figures/bench/results.json` and this page; `diff` compares two results files with the paired test. The evaluation set needs the private seeds: the maintainer runs it, and anyone can run it once the seeds are published. To score your own tracker on the same scenarios, see [Compare your tracker](../reviews/README.md#compare-your-tracker).
 
 ## Outside baseline
 
@@ -126,54 +126,54 @@ Evaluation set; values pooled over each family. **Bold**: the best, and every pa
 
 | Pack | clutter (20) | crossing (20) | formation (20) | maneuver (20) | mixed domains (20) | recorded ships (20) | sensor problems (20) | track management (20) |
 |---|---|---|---|---|---|---|---|---|
-| [gnn](../README.md#methods-and-packs) | 0.972 | 0.993 | 0.777 | 0.900 | 0.988 | **0.999** | 0.885 | 0.884 |
-| [window](../README.md#methods-and-packs) | 0.956 | 0.974 | 0.775 | 0.962 | 0.967 | **0.999** | **0.973** | 0.904 |
+| [gnn](../README.md#methods-and-packs) | 0.972 | 0.993 | 0.778 | 0.901 | 0.989 | 0.999 | 0.885 | 0.884 |
 | [distance](../README.md#methods-and-packs) | 0.964 | 0.974 | 0.765 | 0.877 | 0.957 | 0.978 | 0.728 | 0.853 |
-| [assign](../README.md#methods-and-packs) | **0.984** | **0.998** | 0.785 | 0.872 | 0.990 | **0.999** | 0.748 | 0.879 |
-| [gnn-imm](../README.md#methods-and-packs) | 0.971 | 0.993 | **0.903** | **0.989** | 0.985 | **0.999** | **0.935** | 0.898 |
-| [assign-imm](../README.md#methods-and-packs) | 0.975 | **0.996** | **0.970** | 0.987 | **0.998** | 0.999 | 0.890 | 0.895 |
+| [assign](../README.md#methods-and-packs) | 0.984 | 0.998 | 0.785 | 0.872 | 0.990 | 0.999 | 0.748 | 0.879 |
+| [gnn-imm](../README.md#methods-and-packs) | 0.971 | 0.993 | **0.903** | 0.990 | 0.986 | 0.999 | **0.935** | 0.898 |
+| [assign-imm](../README.md#methods-and-packs) | 0.975 | 0.996 | **0.970** | 0.987 | 0.998 | 0.999 | 0.890 | 0.895 |
 | [assign-window](../README.md#methods-and-packs) | 0.967 | 0.978 | 0.769 | 0.853 | 0.976 | 0.989 | 0.740 | 0.873 |
-| [assign-bias](../README.md#methods-and-packs) | 0.977 | **0.997** | **0.966** | **0.991** | **0.999** | **0.999** | **0.937** | 0.897 |
-| [assign-full](../README.md#methods-and-packs) | **0.985** | **0.997** | **0.968** | **0.992** | **0.999** | **0.999** | **0.945** | **0.994** |
-| [gnn-restart](../README.md#methods-and-packs) | 0.972 | 0.993 | 0.805 | 0.914 | 0.988 | **0.999** | 0.886 | 0.943 |
-| [assign-time](../README.md#methods-and-packs) | **0.985** | **0.990** | **0.965** | **0.993** | 0.998 | 0.999 | **0.967** | **0.994** |
-| [gnn-time](../README.md#methods-and-packs) | 0.972 | 0.993 | 0.777 | 0.900 | 0.988 | **0.999** | 0.885 | 0.884 |
+| [assign-bias](../README.md#methods-and-packs) | 0.977 | 0.997 | **0.966** | 0.991 | 0.999 | 0.999 | **0.937** | 0.897 |
+| [assign-full](../README.md#methods-and-packs) | 0.985 | 0.997 | **0.968** | **0.992** | 0.999 | 0.999 | **0.945** | **0.994** |
+| [gnn-restart](../README.md#methods-and-packs) | 0.972 | 0.993 | 0.805 | 0.915 | 0.989 | 0.999 | 0.886 | 0.943 |
+| [assign-time](../README.md#methods-and-packs) | 0.985 | 0.990 | **0.965** | **0.993** | 0.998 | 0.999 | **0.967** | **0.994** |
+| [gnn-time](../README.md#methods-and-packs) | 0.972 | 0.993 | 0.778 | 0.901 | 0.989 | 0.999 | 0.885 | 0.884 |
+| [sprt](../README.md#methods-and-packs) | **0.992** | **1.000** | **0.943** | **0.996** | **1.000** | **1.000** | **0.929** | 0.941 |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | 0.958 | 0.918 | 0.888 | 0.970 | 0.967 | 0.978 | 0.594 | **0.989** |
 
 **IDF1**
 
 | Pack | clutter (20) | crossing (20) | formation (20) | maneuver (20) | mixed domains (20) | recorded ships (20) | sensor problems (20) | track management (20) |
 |---|---|---|---|---|---|---|---|---|
-| [gnn](../README.md#methods-and-packs) | 0.407 | 0.973 | 0.594 | 0.617 | 0.968 | **0.992** | 0.687 | 0.709 |
-| [window](../README.md#methods-and-packs) | **0.415** | 0.967 | **0.905** | **0.931** | 0.955 | **0.992** | **0.872** | 0.728 |
-| [distance](../README.md#methods-and-packs) | 0.395 | 0.965 | 0.685 | 0.724 | 0.939 | **0.986** | 0.660 | 0.660 |
-| [assign](../README.md#methods-and-packs) | **0.411** | 0.996 | 0.645 | 0.762 | 0.974 | 0.987 | 0.606 | 0.778 |
-| [gnn-imm](../README.md#methods-and-packs) | 0.407 | 0.973 | **0.863** | **0.939** | 0.965 | **0.992** | **0.776** | 0.724 |
-| [assign-imm](../README.md#methods-and-packs) | 0.407 | 0.997 | 0.889 | 0.913 | 0.992 | 0.983 | 0.746 | 0.785 |
+| [gnn](../README.md#methods-and-packs) | 0.407 | 0.973 | 0.595 | 0.620 | 0.973 | 0.992 | 0.687 | 0.709 |
+| [distance](../README.md#methods-and-packs) | 0.395 | 0.965 | 0.685 | 0.724 | 0.940 | 0.986 | 0.660 | 0.660 |
+| [assign](../README.md#methods-and-packs) | 0.411 | 0.996 | 0.645 | 0.762 | 0.974 | **0.987** | 0.606 | 0.778 |
+| [gnn-imm](../README.md#methods-and-packs) | 0.407 | 0.973 | **0.863** | **0.943** | 0.972 | 0.992 | **0.776** | 0.724 |
+| [assign-imm](../README.md#methods-and-packs) | 0.407 | 0.997 | 0.889 | 0.913 | 0.992 | **0.983** | 0.746 | 0.785 |
 | [assign-window](../README.md#methods-and-packs) | 0.395 | 0.948 | 0.656 | 0.768 | 0.939 | 0.951 | 0.618 | 0.744 |
-| [assign-bias](../README.md#methods-and-packs) | **0.411** | 0.998 | **0.905** | **0.936** | **0.999** | **0.994** | **0.867** | 0.786 |
+| [assign-bias](../README.md#methods-and-packs) | 0.411 | 0.998 | **0.905** | **0.936** | **0.999** | **0.994** | **0.867** | 0.786 |
 | [assign-full](../README.md#methods-and-packs) | **0.412** | 0.999 | **0.903** | **0.954** | **0.998** | **0.994** | **0.861** | 0.956 |
-| [gnn-restart](../README.md#methods-and-packs) | 0.407 | 0.973 | 0.609 | 0.651 | 0.968 | **0.992** | 0.687 | 0.782 |
+| [gnn-restart](../README.md#methods-and-packs) | 0.407 | 0.973 | 0.609 | 0.655 | 0.973 | 0.992 | 0.687 | 0.782 |
 | [assign-time](../README.md#methods-and-packs) | **0.414** | 0.988 | **0.891** | **0.939** | 0.998 | 0.980 | **0.890** | 0.950 |
-| [gnn-time](../README.md#methods-and-packs) | 0.407 | 0.973 | 0.594 | 0.617 | 0.968 | **0.992** | 0.687 | 0.709 |
+| [gnn-time](../README.md#methods-and-packs) | 0.407 | 0.973 | 0.595 | 0.620 | 0.973 | 0.992 | 0.687 | 0.709 |
+| [sprt](../README.md#methods-and-packs) | 0.408 | 0.988 | 0.809 | **0.916** | 0.987 | **0.996** | **0.790** | 0.732 |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | **0.413** | **1.000** | 0.678 | 0.758 | 0.991 | 0.975 | 0.530 | **0.985** |
 
 **GOSPA, m**
 
 | Pack | clutter (20) | crossing (20) | formation (20) | maneuver (20) | mixed domains (20) | recorded ships (20) | sensor problems (20) | track management (20) |
 |---|---|---|---|---|---|---|---|---|
-| [gnn](../README.md#methods-and-packs) | 803.9 | 26.8 | 307.3 | 159.0 | 60.5 | 57.9 | 392.6 | 218.4 |
-| [window](../README.md#methods-and-packs) | **792.9** | 40.5 | 200.6 | 103.5 | 82.3 | 58.0 | **288.8** | 191.3 |
-| [distance](../README.md#methods-and-packs) | 831.8 | 54.9 | 343.9 | 165.4 | 142.0 | 157.4 | 452.5 | 255.4 |
-| [assign](../README.md#methods-and-packs) | 793.9 | 21.1 | 369.8 | 180.0 | 70.0 | **49.1** | 464.8 | 215.7 |
-| [gnn-imm](../README.md#methods-and-packs) | 803.6 | 26.2 | **91.8** | **33.8** | 66.6 | 58.0 | **315.1** | 199.4 |
-| [assign-imm](../README.md#methods-and-packs) | 797.7 | 20.7 | **119.3** | 40.1 | **37.4** | 49.4 | 327.9 | 199.1 |
+| [gnn](../README.md#methods-and-packs) | 803.9 | 26.8 | 307.2 | 157.1 | 55.5 | 57.9 | 392.6 | 218.4 |
+| [distance](../README.md#methods-and-packs) | 831.8 | 54.9 | 343.9 | 165.3 | 141.1 | 157.4 | 452.5 | 255.4 |
+| [assign](../README.md#methods-and-packs) | 793.9 | 21.1 | 369.8 | 180.0 | 70.0 | 49.1 | 464.8 | 215.7 |
+| [gnn-imm](../README.md#methods-and-packs) | 803.6 | 26.2 | **91.8** | 31.9 | 59.1 | 58.0 | **315.1** | 199.4 |
+| [assign-imm](../README.md#methods-and-packs) | 797.7 | 20.7 | 119.3 | 40.1 | 37.4 | 49.4 | 327.9 | 199.1 |
 | [assign-window](../README.md#methods-and-packs) | 796.5 | 42.3 | 392.1 | 199.1 | 114.6 | 55.5 | 470.2 | 216.0 |
-| [assign-bias](../README.md#methods-and-packs) | 796.7 | **17.7** | **111.6** | **32.3** | **31.5** | **49.1** | 291.8 | 196.8 |
-| [assign-full](../README.md#methods-and-packs) | **789.5** | **17.4** | **103.3** | **29.5** | **33.1** | **49.0** | 277.7 | **40.5** |
-| [gnn-restart](../README.md#methods-and-packs) | 803.9 | 26.8 | 265.9 | 134.0 | 60.5 | 57.9 | 392.3 | 133.6 |
-| [assign-time](../README.md#methods-and-packs) | **788.6** | **17.3** | **108.7** | **27.8** | 33.9 | 49.8 | **255.6** | **41.0** |
-| [gnn-time](../README.md#methods-and-packs) | 803.9 | 26.8 | 307.3 | 159.0 | 60.5 | 57.9 | 392.6 | 218.4 |
+| [assign-bias](../README.md#methods-and-packs) | 796.7 | 17.7 | 111.6 | 32.3 | 31.5 | 49.1 | 291.8 | 196.8 |
+| [assign-full](../README.md#methods-and-packs) | **789.5** | 17.4 | **103.3** | **29.5** | 33.1 | 49.0 | 277.7 | **40.5** |
+| [gnn-restart](../README.md#methods-and-packs) | 803.9 | 26.8 | 266.0 | 132.1 | 55.5 | 57.9 | 392.3 | 133.6 |
+| [assign-time](../README.md#methods-and-packs) | **788.6** | 17.3 | 108.7 | **27.8** | 33.9 | 49.8 | **255.6** | **41.0** |
+| [gnn-time](../README.md#methods-and-packs) | 803.9 | 26.8 | 307.2 | 157.1 | 55.5 | 57.9 | 392.6 | 218.4 |
+| [sprt](../README.md#methods-and-packs) | **790.1** | **14.9** | **86.2** | **25.4** | **26.1** | **48.0** | **304.8** | 131.3 |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | **792.8** | 32.5 | 147.6 | 72.6 | 83.2 | 115.7 | 567.5 | 74.2 |
 
 ## Full tables
@@ -184,72 +184,72 @@ Every measure with its 95 % interval, on the random scenarios of each set.
 
 | Pack | Pairwise F1 | Precision | Recall | False merges | Missed merges | Identity swaps | Time to associate, s |
 |---|---|---|---|---|---|---|---|
-| [gnn](../README.md#methods-and-packs) | 0.817 (0.801 to 0.831) | 0.991 (0.987 to 0.994) | 0.694 (0.672 to 0.715) | 573 (497 to 649) | 934 (830 to 1041) | 369 (306 to 429) | 5.4 (5.0 to 5.9) |
-| [window](../README.md#methods-and-packs) | 0.927 (0.922 to 0.933) | 0.990 (0.989 to 0.992) | 0.872 (0.863 to 0.881) | 764 (675 to 850) | 521 (455 to 587) | 120 (99 to 143) | 3.7 (3.4 to 4.0) |
-| [distance](../README.md#methods-and-packs) | 0.792 (0.774 to 0.808) | 0.995 (0.987 to 0.999) | 0.658 (0.635 to 0.679) | 113 (76 to 157) | 1091 (965 to 1217) | 280 (238 to 323) | 6.5 (5.9 to 7.2) |
+| [gnn](../README.md#methods-and-packs) | 0.816 (0.801 to 0.831) | 0.991 (0.987 to 0.994) | 0.694 (0.672 to 0.715) | 574 (498 to 651) | 932 (828 to 1039) | 370 (307 to 430) | 5.4 (5.0 to 5.9) |
+| [distance](../README.md#methods-and-packs) | 0.793 (0.776 to 0.809) | 0.995 (0.987 to 0.999) | 0.660 (0.638 to 0.681) | 115 (78 to 159) | 1083 (957 to 1210) | 278 (237 to 320) | 6.5 (5.9 to 7.2) |
 | [assign](../README.md#methods-and-packs) | 0.688 (0.664 to 0.711) | 0.998 (0.997 to 0.999) | 0.524 (0.497 to 0.552) | 77 (55 to 101) | 1369 (1230 to 1523) | 1487 (1335 to 1659) | 5.3 (4.8 to 5.9) |
-| [gnn-imm](../README.md#methods-and-packs) | 0.866 (0.851 to 0.878) | 0.989 (0.985 to 0.992) | 0.769 (0.747 to 0.788) | 651 (569 to 733) | 775 (695 to 853) | 223 (181 to 273) | 4.6 (4.2 to 5.1) |
+| [gnn-imm](../README.md#methods-and-packs) | 0.866 (0.851 to 0.878) | 0.989 (0.985 to 0.992) | 0.769 (0.747 to 0.788) | 652 (570 to 734) | 774 (694 to 852) | 224 (181 to 276) | 4.6 (4.2 to 5.1) |
 | [assign-imm](../README.md#methods-and-packs) | 0.767 (0.744 to 0.789) | 0.999 (0.999 to 0.999) | 0.623 (0.593 to 0.652) | 83 (58 to 110) | 929 (822 to 1038) | 1934 (1659 to 2255) | 5.0 (4.5 to 5.5) |
 | [assign-window](../README.md#methods-and-packs) | 0.676 (0.653 to 0.699) | 0.997 (0.996 to 0.997) | 0.512 (0.485 to 0.539) | 423 (362 to 487) | 1257 (1117 to 1396) | 2146 (1941 to 2375) | 5.7 (5.3 to 6.3) |
 | [assign-bias](../README.md#methods-and-packs) | 0.893 (0.879 to 0.904) | 0.999 (0.999 to 1.000) | 0.807 (0.785 to 0.826) | 65 (44 to 88) | 516 (443 to 584) | 753 (660 to 871) | 3.0 (2.7 to 3.4) |
 | [assign-full](../README.md#methods-and-packs) | 0.947 (0.936 to 0.957) | 1.000 (0.999 to 1.000) | 0.900 (0.880 to 0.918) | 56 (34 to 80) | 64 (33 to 100) | 421 (323 to 535) | 1.1 (1.0 to 1.3) |
-| [gnn-restart](../README.md#methods-and-packs) | 0.845 (0.830 to 0.859) | 0.991 (0.987 to 0.994) | 0.737 (0.714 to 0.758) | 609 (530 to 692) | 760 (663 to 859) | 356 (297 to 416) | 3.8 (3.4 to 4.1) |
+| [gnn-restart](../README.md#methods-and-packs) | 0.845 (0.830 to 0.859) | 0.991 (0.987 to 0.994) | 0.737 (0.714 to 0.758) | 609 (530 to 692) | 757 (662 to 854) | 357 (299 to 418) | 3.8 (3.5 to 4.1) |
 | [assign-time](../README.md#methods-and-packs) | 0.947 (0.936 to 0.957) | 1.000 (0.999 to 1.000) | 0.900 (0.880 to 0.919) | 40 (24 to 58) | 71 (44 to 104) | 428 (336 to 537) | 1.0 (0.9 to 1.1) |
-| [gnn-time](../README.md#methods-and-packs) | 0.817 (0.801 to 0.831) | 0.991 (0.987 to 0.994) | 0.694 (0.672 to 0.715) | 573 (497 to 649) | 934 (830 to 1041) | 369 (306 to 429) | 5.4 (5.0 to 5.9) |
+| [gnn-time](../README.md#methods-and-packs) | 0.816 (0.801 to 0.831) | 0.991 (0.987 to 0.994) | 0.694 (0.672 to 0.715) | 574 (498 to 651) | 932 (828 to 1039) | 370 (307 to 430) | 5.4 (5.0 to 5.9) |
+| [sprt](../README.md#methods-and-packs) | 0.908 (0.894 to 0.920) | 0.999 (0.999 to 1.000) | 0.832 (0.809 to 0.853) | 41 (21 to 65) | 373 (307 to 439) | 242 (165 to 338) | 3.9 (3.5 to 4.2) |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | 0.714 (0.687 to 0.741) | 0.994 (0.992 to 0.996) | 0.557 (0.524 to 0.590) | 370 (254 to 509) | 467 (388 to 543) | 15761 (14290 to 17211) | 3.3 (2.9 to 3.8) |
 
 **Picture, evaluation set, 500 random scenarios**
 
 | Pack | IDF1 | Completeness | Ambiguity | Spuriousness | Longest segment | Track changes per min | Position accuracy, m | GOSPA, m |
 |---|---|---|---|---|---|---|---|---|
-| [gnn](../README.md#methods-and-packs) | 0.613 (0.599 to 0.628) | 0.995 (0.994 to 0.996) | 1.270 (1.243 to 1.297) | 0.202 (0.187 to 0.216) | 0.739 (0.724 to 0.754) | 1.23 (1.16 to 1.30) | 91.2 (83.8 to 98.7) | 404.6 (385.3 to 424.6) |
-| [window](../README.md#methods-and-packs) | 0.759 (0.745 to 0.773) | 0.988 (0.984 to 0.990) | 1.066 (1.060 to 1.073) | 0.202 (0.185 to 0.218) | 0.857 (0.844 to 0.869) | 0.70 (0.68 to 0.72) | 67.2 (59.9 to 74.6) | 316.6 (299.2 to 333.6) |
-| [distance](../README.md#methods-and-packs) | 0.633 (0.618 to 0.648) | 0.996 (0.994 to 0.997) | 1.228 (1.205 to 1.254) | 0.242 (0.226 to 0.256) | 0.793 (0.779 to 0.807) | 0.88 (0.83 to 0.93) | 90.8 (83.2 to 98.5) | 427.1 (407.7 to 447.7) |
+| [gnn](../README.md#methods-and-packs) | 0.613 (0.598 to 0.628) | 0.995 (0.994 to 0.996) | 1.270 (1.243 to 1.297) | 0.202 (0.187 to 0.216) | 0.739 (0.724 to 0.754) | 1.23 (1.16 to 1.30) | 91.2 (83.8 to 98.7) | 404.8 (385.5 to 424.9) |
+| [distance](../README.md#methods-and-packs) | 0.633 (0.619 to 0.648) | 0.996 (0.994 to 0.997) | 1.224 (1.200 to 1.249) | 0.242 (0.227 to 0.257) | 0.792 (0.778 to 0.806) | 0.88 (0.83 to 0.93) | 90.9 (83.4 to 98.7) | 424.4 (405.1 to 445.1) |
 | [assign](../README.md#methods-and-packs) | 0.605 (0.589 to 0.620) | 0.997 (0.996 to 0.998) | 1.440 (1.405 to 1.476) | 0.194 (0.181 to 0.208) | 0.747 (0.733 to 0.761) | 0.71 (0.66 to 0.77) | 103.4 (97.3 to 109.9) | 472.7 (452.3 to 494.1) |
-| [gnn-imm](../README.md#methods-and-packs) | 0.700 (0.683 to 0.716) | 0.996 (0.995 to 0.998) | 1.216 (1.191 to 1.240) | 0.182 (0.167 to 0.196) | 0.812 (0.795 to 0.829) | 1.09 (1.00 to 1.20) | 73.1 (65.5 to 81.1) | 353.7 (333.3 to 373.0) |
+| [gnn-imm](../README.md#methods-and-packs) | 0.700 (0.683 to 0.715) | 0.996 (0.995 to 0.998) | 1.215 (1.191 to 1.240) | 0.182 (0.167 to 0.197) | 0.812 (0.794 to 0.829) | 1.10 (1.00 to 1.20) | 73.1 (65.5 to 81.1) | 353.7 (333.4 to 372.9) |
 | [assign-imm](../README.md#methods-and-packs) | 0.658 (0.640 to 0.677) | 0.999 (0.998 to 0.999) | 1.371 (1.338 to 1.404) | 0.169 (0.154 to 0.182) | 0.803 (0.786 to 0.819) | 0.66 (0.57 to 0.76) | 84.5 (77.7 to 91.7) | 409.3 (386.9 to 431.9) |
 | [assign-window](../README.md#methods-and-packs) | 0.602 (0.588 to 0.617) | 0.988 (0.987 to 0.989) | 1.442 (1.406 to 1.478) | 0.192 (0.179 to 0.206) | 0.714 (0.700 to 0.728) | 0.75 (0.70 to 0.80) | 103.5 (97.4 to 110.0) | 473.6 (452.7 to 494.7) |
 | [assign-bias](../README.md#methods-and-packs) | 0.754 (0.738 to 0.773) | 0.999 (0.998 to 0.999) | 1.127 (1.115 to 1.141) | 0.197 (0.180 to 0.212) | 0.879 (0.866 to 0.891) | 0.31 (0.27 to 0.36) | 67.0 (59.7 to 74.6) | 323.8 (304.2 to 342.9) |
 | [assign-full](../README.md#methods-and-packs) | 0.817 (0.799 to 0.835) | 1.000 (1.000 to 1.000) | 1.061 (1.051 to 1.071) | 0.173 (0.155 to 0.189) | 0.919 (0.907 to 0.929) | 0.18 (0.16 to 0.22) | 59.3 (51.9 to 67.0) | 255.3 (234.9 to 276.2) |
-| [gnn-restart](../README.md#methods-and-packs) | 0.637 (0.622 to 0.651) | 0.999 (0.999 to 0.999) | 1.270 (1.242 to 1.299) | 0.168 (0.153 to 0.183) | 0.749 (0.733 to 0.764) | 1.32 (1.25 to 1.40) | 86.6 (79.0 to 94.4) | 374.1 (354.6 to 394.4) |
+| [gnn-restart](../README.md#methods-and-packs) | 0.636 (0.622 to 0.650) | 0.999 (0.999 to 0.999) | 1.270 (1.242 to 1.299) | 0.168 (0.153 to 0.183) | 0.749 (0.733 to 0.764) | 1.33 (1.25 to 1.40) | 86.6 (79.0 to 94.4) | 374.3 (354.9 to 394.6) |
 | [assign-time](../README.md#methods-and-packs) | 0.819 (0.802 to 0.836) | 1.000 (1.000 to 1.000) | 1.062 (1.052 to 1.072) | 0.173 (0.154 to 0.188) | 0.922 (0.911 to 0.933) | 0.18 (0.15 to 0.22) | 59.2 (52.0 to 67.0) | 255.4 (235.1 to 276.2) |
-| [gnn-time](../README.md#methods-and-packs) | 0.613 (0.599 to 0.628) | 0.995 (0.994 to 0.996) | 1.270 (1.243 to 1.297) | 0.202 (0.187 to 0.216) | 0.739 (0.724 to 0.754) | 1.23 (1.16 to 1.30) | 91.2 (83.8 to 98.7) | 404.6 (385.3 to 424.6) |
+| [gnn-time](../README.md#methods-and-packs) | 0.613 (0.598 to 0.628) | 0.995 (0.994 to 0.996) | 1.270 (1.243 to 1.297) | 0.202 (0.187 to 0.216) | 0.739 (0.724 to 0.754) | 1.23 (1.16 to 1.30) | 91.2 (83.8 to 98.7) | 404.8 (385.5 to 424.9) |
+| [sprt](../README.md#methods-and-packs) | 0.719 (0.702 to 0.736) | 0.998 (0.998 to 0.999) | 1.156 (1.131 to 1.181) | 0.185 (0.168 to 0.200) | 0.836 (0.819 to 0.851) | 0.90 (0.82 to 1.00) | 70.3 (62.6 to 78.5) | 305.6 (284.7 to 326.3) |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | 0.595 (0.577 to 0.614) | 0.999 (0.999 to 1.000) | 1.497 (1.459 to 1.534) | 0.143 (0.130 to 0.156) | 0.630 (0.603 to 0.655) | 3.74 (3.32 to 4.21) | 113.4 (106.8 to 120.0) | 460.2 (437.0 to 483.8) |
 
 **Association, tuning set, 500 random scenarios**
 
 | Pack | Pairwise F1 | Precision | Recall | False merges | Missed merges | Identity swaps | Time to associate, s |
 |---|---|---|---|---|---|---|---|
-| [gnn](../README.md#methods-and-packs) | 0.826 (0.811 to 0.839) | 0.992 (0.990 to 0.994) | 0.707 (0.686 to 0.727) | 617 (535 to 701) | 842 (752 to 939) | 312 (264 to 360) | 5.2 (4.7 to 5.6) |
-| [window](../README.md#methods-and-packs) | 0.932 (0.927 to 0.937) | 0.990 (0.988 to 0.992) | 0.881 (0.872 to 0.889) | 786 (690 to 880) | 466 (402 to 532) | 116 (93 to 142) | 3.5 (3.1 to 3.8) |
-| [distance](../README.md#methods-and-packs) | 0.791 (0.776 to 0.805) | 0.997 (0.996 to 0.998) | 0.656 (0.635 to 0.675) | 153 (108 to 205) | 1027 (909 to 1151) | 310 (255 to 372) | 7.3 (6.6 to 7.9) |
+| [gnn](../README.md#methods-and-packs) | 0.826 (0.811 to 0.839) | 0.992 (0.990 to 0.994) | 0.707 (0.686 to 0.727) | 617 (535 to 701) | 841 (750 to 938) | 313 (265 to 361) | 5.2 (4.7 to 5.6) |
+| [distance](../README.md#methods-and-packs) | 0.792 (0.777 to 0.806) | 0.997 (0.995 to 0.998) | 0.657 (0.636 to 0.676) | 157 (112 to 210) | 1018 (897 to 1140) | 309 (254 to 372) | 7.4 (6.7 to 8.0) |
 | [assign](../README.md#methods-and-packs) | 0.692 (0.668 to 0.711) | 0.998 (0.997 to 0.999) | 0.529 (0.502 to 0.552) | 111 (80 to 150) | 1239 (1112 to 1365) | 1337 (1211 to 1480) | 5.0 (4.5 to 5.5) |
-| [gnn-imm](../README.md#methods-and-packs) | 0.878 (0.865 to 0.889) | 0.991 (0.989 to 0.993) | 0.788 (0.768 to 0.807) | 710 (614 to 803) | 662 (584 to 742) | 207 (165 to 253) | 4.6 (4.1 to 5.0) |
+| [gnn-imm](../README.md#methods-and-packs) | 0.878 (0.865 to 0.889) | 0.991 (0.989 to 0.993) | 0.788 (0.768 to 0.807) | 710 (614 to 803) | 661 (582 to 741) | 207 (165 to 253) | 4.6 (4.1 to 5.0) |
 | [assign-imm](../README.md#methods-and-packs) | 0.772 (0.750 to 0.791) | 0.999 (0.998 to 0.999) | 0.630 (0.600 to 0.655) | 125 (90 to 161) | 841 (737 to 941) | 1610 (1410 to 1837) | 4.6 (4.2 to 5.1) |
 | [assign-window](../README.md#methods-and-packs) | 0.677 (0.654 to 0.697) | 0.996 (0.995 to 0.996) | 0.513 (0.487 to 0.536) | 509 (442 to 578) | 1126 (1000 to 1256) | 2260 (2033 to 2509) | 5.6 (5.1 to 6.1) |
 | [assign-bias](../README.md#methods-and-packs) | 0.906 (0.893 to 0.917) | 0.999 (0.998 to 0.999) | 0.828 (0.808 to 0.847) | 100 (67 to 134) | 474 (413 to 537) | 656 (574 to 745) | 2.6 (2.3 to 2.9) |
 | [assign-full](../README.md#methods-and-packs) | 0.955 (0.945 to 0.965) | 0.999 (0.999 to 1.000) | 0.915 (0.896 to 0.932) | 72 (45 to 102) | 53 (28 to 83) | 399 (312 to 510) | 0.9 (0.8 to 1.0) |
 | [gnn-restart](../README.md#methods-and-packs) | 0.855 (0.841 to 0.867) | 0.993 (0.991 to 0.994) | 0.750 (0.729 to 0.769) | 646 (558 to 733) | 627 (548 to 711) | 289 (244 to 338) | 3.7 (3.4 to 4.0) |
 | [assign-time](../README.md#methods-and-packs) | 0.956 (0.945 to 0.964) | 0.999 (0.999 to 1.000) | 0.916 (0.897 to 0.932) | 75 (45 to 108) | 45 (23 to 73) | 362 (288 to 441) | 0.8 (0.7 to 0.9) |
-| [gnn-time](../README.md#methods-and-packs) | 0.826 (0.811 to 0.839) | 0.992 (0.990 to 0.994) | 0.707 (0.686 to 0.727) | 617 (535 to 701) | 842 (752 to 939) | 312 (264 to 360) | 5.2 (4.7 to 5.6) |
+| [gnn-time](../README.md#methods-and-packs) | 0.826 (0.811 to 0.839) | 0.992 (0.990 to 0.994) | 0.707 (0.686 to 0.727) | 617 (535 to 701) | 841 (750 to 938) | 313 (265 to 361) | 5.2 (4.7 to 5.6) |
+| [sprt](../README.md#methods-and-packs) | 0.914 (0.901 to 0.925) | 0.999 (0.999 to 1.000) | 0.842 (0.820 to 0.862) | 52 (28 to 84) | 335 (271 to 401) | 206 (148 to 276) | 3.5 (3.1 to 3.8) |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | 0.723 (0.699 to 0.745) | 0.993 (0.991 to 0.995) | 0.568 (0.539 to 0.597) | 467 (352 to 596) | 469 (391 to 553) | 16386 (15002 to 17851) | 3.0 (2.6 to 3.4) |
 
 **Picture, tuning set, 500 random scenarios**
 
 | Pack | IDF1 | Completeness | Ambiguity | Spuriousness | Longest segment | Track changes per min | Position accuracy, m | GOSPA, m |
 |---|---|---|---|---|---|---|---|---|
-| [gnn](../README.md#methods-and-packs) | 0.612 (0.599 to 0.626) | 0.996 (0.994 to 0.996) | 1.272 (1.244 to 1.299) | 0.205 (0.188 to 0.219) | 0.740 (0.724 to 0.756) | 1.24 (1.16 to 1.31) | 94.8 (87.5 to 101.9) | 412.6 (393.4 to 430.8) |
-| [window](../README.md#methods-and-packs) | 0.774 (0.761 to 0.788) | 0.990 (0.988 to 0.992) | 1.067 (1.060 to 1.074) | 0.202 (0.184 to 0.218) | 0.874 (0.863 to 0.887) | 0.68 (0.65 to 0.71) | 73.6 (65.8 to 81.1) | 323.6 (307.2 to 339.5) |
-| [distance](../README.md#methods-and-packs) | 0.632 (0.618 to 0.646) | 0.995 (0.993 to 0.997) | 1.231 (1.207 to 1.254) | 0.249 (0.232 to 0.264) | 0.799 (0.787 to 0.812) | 0.86 (0.82 to 0.91) | 95.8 (88.9 to 102.8) | 437.5 (417.9 to 456.7) |
+| [gnn](../README.md#methods-and-packs) | 0.612 (0.599 to 0.626) | 0.996 (0.994 to 0.996) | 1.272 (1.244 to 1.299) | 0.205 (0.188 to 0.219) | 0.740 (0.724 to 0.756) | 1.24 (1.16 to 1.31) | 94.7 (87.5 to 101.9) | 412.6 (393.4 to 430.8) |
+| [distance](../README.md#methods-and-packs) | 0.631 (0.618 to 0.645) | 0.995 (0.993 to 0.997) | 1.228 (1.205 to 1.252) | 0.249 (0.233 to 0.264) | 0.797 (0.786 to 0.810) | 0.87 (0.82 to 0.91) | 95.8 (88.9 to 102.8) | 436.0 (416.6 to 454.9) |
 | [assign](../README.md#methods-and-packs) | 0.604 (0.589 to 0.618) | 0.998 (0.997 to 0.999) | 1.450 (1.417 to 1.484) | 0.198 (0.183 to 0.212) | 0.756 (0.741 to 0.770) | 0.72 (0.66 to 0.77) | 104.4 (98.6 to 109.9) | 483.2 (462.7 to 501.6) |
-| [gnn-imm](../README.md#methods-and-packs) | 0.702 (0.687 to 0.717) | 0.997 (0.996 to 0.998) | 1.214 (1.189 to 1.240) | 0.183 (0.167 to 0.199) | 0.811 (0.792 to 0.828) | 1.12 (1.02 to 1.23) | 77.7 (69.9 to 85.3) | 356.2 (336.9 to 374.6) |
+| [gnn-imm](../README.md#methods-and-packs) | 0.702 (0.687 to 0.717) | 0.997 (0.996 to 0.998) | 1.214 (1.188 to 1.240) | 0.184 (0.167 to 0.199) | 0.811 (0.792 to 0.828) | 1.12 (1.02 to 1.23) | 77.7 (69.9 to 85.3) | 356.2 (336.9 to 374.6) |
 | [assign-imm](../README.md#methods-and-packs) | 0.654 (0.636 to 0.671) | 0.999 (0.999 to 0.999) | 1.378 (1.346 to 1.412) | 0.172 (0.157 to 0.186) | 0.805 (0.789 to 0.821) | 0.62 (0.55 to 0.70) | 85.3 (79.0 to 91.8) | 416.8 (395.9 to 436.9) |
 | [assign-window](../README.md#methods-and-packs) | 0.599 (0.586 to 0.614) | 0.989 (0.988 to 0.989) | 1.455 (1.421 to 1.489) | 0.196 (0.181 to 0.210) | 0.720 (0.705 to 0.734) | 0.73 (0.68 to 0.78) | 104.6 (98.9 to 110.1) | 485.4 (465.0 to 503.9) |
 | [assign-bias](../README.md#methods-and-packs) | 0.759 (0.741 to 0.777) | 0.999 (0.998 to 0.999) | 1.113 (1.102 to 1.125) | 0.203 (0.185 to 0.218) | 0.885 (0.872 to 0.897) | 0.31 (0.26 to 0.35) | 70.2 (62.8 to 77.3) | 326.2 (307.6 to 342.7) |
 | [assign-full](../README.md#methods-and-packs) | 0.823 (0.805 to 0.841) | 1.000 (1.000 to 1.000) | 1.054 (1.045 to 1.064) | 0.178 (0.160 to 0.194) | 0.924 (0.913 to 0.934) | 0.19 (0.16 to 0.23) | 63.4 (55.8 to 70.7) | 263.7 (244.4 to 280.6) |
-| [gnn-restart](../README.md#methods-and-packs) | 0.635 (0.622 to 0.649) | 0.999 (0.999 to 1.000) | 1.275 (1.246 to 1.303) | 0.170 (0.153 to 0.184) | 0.750 (0.735 to 0.765) | 1.36 (1.28 to 1.44) | 90.3 (82.6 to 97.6) | 381.0 (361.1 to 400.3) |
+| [gnn-restart](../README.md#methods-and-packs) | 0.635 (0.622 to 0.649) | 0.999 (0.999 to 1.000) | 1.275 (1.246 to 1.303) | 0.170 (0.153 to 0.184) | 0.750 (0.735 to 0.765) | 1.36 (1.28 to 1.45) | 90.3 (82.6 to 97.6) | 381.0 (361.2 to 400.4) |
 | [assign-time](../README.md#methods-and-packs) | 0.827 (0.810 to 0.844) | 1.000 (1.000 to 1.000) | 1.054 (1.045 to 1.063) | 0.178 (0.159 to 0.194) | 0.928 (0.918 to 0.938) | 0.17 (0.15 to 0.20) | 63.4 (55.8 to 70.7) | 263.5 (244.5 to 280.6) |
-| [gnn-time](../README.md#methods-and-packs) | 0.612 (0.599 to 0.626) | 0.996 (0.994 to 0.996) | 1.272 (1.244 to 1.299) | 0.205 (0.188 to 0.219) | 0.740 (0.724 to 0.756) | 1.24 (1.16 to 1.31) | 94.8 (87.5 to 101.9) | 412.6 (393.4 to 430.8) |
+| [gnn-time](../README.md#methods-and-packs) | 0.612 (0.599 to 0.626) | 0.996 (0.994 to 0.996) | 1.272 (1.244 to 1.299) | 0.205 (0.188 to 0.219) | 0.740 (0.724 to 0.756) | 1.24 (1.16 to 1.31) | 94.7 (87.5 to 101.9) | 412.6 (393.4 to 430.8) |
+| [sprt](../README.md#methods-and-packs) | 0.722 (0.706 to 0.739) | 0.999 (0.998 to 0.999) | 1.154 (1.129 to 1.181) | 0.190 (0.174 to 0.205) | 0.846 (0.829 to 0.861) | 0.87 (0.80 to 0.95) | 75.1 (67.1 to 83.0) | 316.2 (296.0 to 335.5) |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | 0.593 (0.575 to 0.610) | 1.000 (0.999 to 1.000) | 1.496 (1.464 to 1.530) | 0.147 (0.133 to 0.160) | 0.643 (0.618 to 0.669) | 3.58 (3.16 to 4.06) | 115.6 (109.5 to 121.7) | 467.7 (445.2 to 487.9) |
 
 **Named scenarios and time scenarios, tuning set, pooled**
@@ -257,8 +257,7 @@ Every measure with its 95 % interval, on the random scenarios of each set.
 | Pack | Group | Pairwise F1 | IDF1 | Identity swaps | GOSPA, m |
 |---|---|---|---|---|---|
 | [gnn](../README.md#methods-and-packs) | named | 0.951 (0.912 to 0.975) | 0.784 (0.704 to 0.870) | 1 (0 to 3) | 94.9 (46.5 to 154.2) |
-| [window](../README.md#methods-and-packs) | named | 0.924 (0.784 to 0.996) | 0.925 (0.842 to 0.976) | 1 (0 to 3) | 56.8 (22.1 to 112.1) |
-| [distance](../README.md#methods-and-packs) | named | 0.884 (0.776 to 0.962) | 0.843 (0.723 to 0.927) | 1 (0 to 3) | 108.8 (51.7 to 175.6) |
+| [distance](../README.md#methods-and-packs) | named | 0.890 (0.782 to 0.967) | 0.859 (0.750 to 0.938) | 1 (0 to 3) | 101.3 (43.1 to 169.9) |
 | [assign](../README.md#methods-and-packs) | named | 0.937 (0.898 to 0.967) | 0.862 (0.786 to 0.931) | 2 (0 to 5) | 109.7 (59.2 to 170.5) |
 | [gnn-imm](../README.md#methods-and-packs) | named | 0.968 (0.922 to 0.992) | 0.867 (0.758 to 0.946) | 1 (0 to 3) | 69.8 (22.0 to 129.6) |
 | [assign-imm](../README.md#methods-and-packs) | named | 0.971 (0.930 to 0.994) | 0.906 (0.808 to 0.978) | 2 (0 to 5) | 72.5 (25.9 to 132.8) |
@@ -268,9 +267,9 @@ Every measure with its 95 % interval, on the random scenarios of each set.
 | [gnn-restart](../README.md#methods-and-packs) | named | 0.956 (0.921 to 0.979) | 0.786 (0.707 to 0.869) | 1 (0 to 3) | 89.6 (41.5 to 148.9) |
 | [assign-time](../README.md#methods-and-packs) | named | 0.997 (0.990 to 1.000) | 0.949 (0.865 to 1.000) | 0 (0 to 0) | 41.2 (10.9 to 94.7) |
 | [gnn-time](../README.md#methods-and-packs) | named | 0.951 (0.912 to 0.975) | 0.784 (0.704 to 0.870) | 1 (0 to 3) | 94.9 (46.5 to 154.2) |
+| [sprt](../README.md#methods-and-packs) | named | 0.979 (0.940 to 0.999) | 0.880 (0.771 to 0.958) | 0 (0 to 0) | 62.5 (16.5 to 122.2) |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | named | 0.954 (0.892 to 0.985) | 0.885 (0.809 to 0.950) | 21 (8 to 34) | 98.2 (47.2 to 161.3) |
 | [gnn](../README.md#methods-and-packs) | time | 0.959 (0.812 to 0.993) | 0.896 (0.753 to 0.986) | 0 (0 to 0) | 86.8 (56.4 to 197.5) |
-| [window](../README.md#methods-and-packs) | time | 0.996 (0.991 to 0.998) | 0.993 (0.981 to 0.996) | 0 (0 to 0) | 55.1 (52.3 to 63.5) |
 | [distance](../README.md#methods-and-packs) | time | 0.937 (0.720 to 1.000) | 0.916 (0.749 to 0.999) | 0 (0 to 0) | 95.4 (37.3 to 238.2) |
 | [assign](../README.md#methods-and-packs) | time | 0.775 (0.626 to 0.879) | 0.248 (0.149 to 0.575) | 120 (23 to 225) | 214.5 (137.2 to 298.4) |
 | [gnn-imm](../README.md#methods-and-packs) | time | 0.968 (0.832 to 0.998) | 0.953 (0.818 to 0.996) | 0 (0 to 0) | 40.1 (10.4 to 154.4) |
@@ -281,6 +280,7 @@ Every measure with its 95 % interval, on the random scenarios of each set.
 | [gnn-restart](../README.md#methods-and-packs) | time | 0.949 (0.802 to 0.983) | 0.530 (0.410 to 0.848) | 5 (0 to 11) | 92.6 (63.3 to 201.5) |
 | [assign-time](../README.md#methods-and-packs) | time | 0.996 (0.994 to 1.000) | 0.995 (0.991 to 1.000) | 0 (0 to 0) | 25.9 (13.9 to 54.1) |
 | [gnn-time](../README.md#methods-and-packs) | time | 0.984 (0.937 to 0.997) | 0.925 (0.688 to 0.993) | 0 (0 to 0) | 65.3 (53.7 to 103.5) |
+| [sprt](../README.md#methods-and-packs) | time | 0.969 (0.830 to 1.000) | 0.955 (0.815 to 0.999) | 0 (0 to 0) | 44.9 (12.3 to 163.3) |
 | [stonesoup-gnn](#outside-baseline) (outside baseline) | time | 0.788 (0.422 to 0.870) | 0.201 (0.170 to 0.292) | 336 (145 to 524) | 196.1 (138.9 to 379.6) |
 
 ## Named scenarios
@@ -292,14 +292,14 @@ Each named scenario tests one thing, with the sensors above unless the row says 
 | stationary | motion | one object that does not move, two sensors | 1.000 | 1.000 (assign) |
 | straight-level | motion | one object on a straight line at 200 m/s | 1.000 | 1.000 (distance) |
 | turn-3dps | motion | coordinated turn of 3 deg/s for 60 s at 150 m/s | 1.000 | 1.000 (gnn) |
-| turn-6dps | motion | coordinated turn of 6 deg/s for 45 s at 200 m/s | 1.000 | 1.000 (window) |
+| turn-6dps | motion | coordinated turn of 6 deg/s for 45 s at 200 m/s | 1.000 | 1.000 (distance) |
 | accelerate | motion | speed 100 to 300 m/s at 10 m/s^2, then back down | 1.000 | 1.000 (distance) |
 | crossing-90deg | geometry | two objects cross at right angles, 1 km apart in height | 1.000 | 1.000 (distance) |
 | crossing-20deg | geometry | two objects cross at 20 degrees at the same height | 1.000 | 1.000 (distance) |
 | parallel-500m | geometry | two objects abreast 500 m apart, same velocity | 1.000 | 1.000 (distance) |
 | parallel-150m | geometry | close formation: two objects abreast 150 m apart | 1.000 | 1.000 (assign) |
-| split | geometry | one object splits into two at 50 s; the new one turns away at 4 deg/s | 1.000 | 1.000 (window) |
-| error-understated | sensor error | the radar reports a third of its true error | 1.000 | 1.000 (window) |
+| split | geometry | one object splits into two at 50 s; the new one turns away at 4 deg/s | 1.000 | 1.000 (gnn-imm) |
+| error-understated | sensor error | the radar reports a third of its true error | 1.000 | 1.000 (distance) |
 | error-absent | sensor error | neither sensor reports its error | 1.000 | 1.000 (distance) |
 | latency-3s | sensor error | the radar's reports arrive 3 s after their time, object at 250 m/s | 1.000 | 1.000 (gnn) |
 | bias-400m | sensor error | the radar's positions are all 400 m off to the north-east | 1.000 | 1.000 (assign-bias) |
