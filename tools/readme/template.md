@@ -11,6 +11,9 @@ specification, a set of settings files (packs), and test cases (vectors) that
 {{n_engines}} independent engines (Python, Rust, Go, Java, C++, Erlang, Zig)
 reproduce exactly, down to the record of every test they run.
 
+[Run the Python tests and replay the sample data](#quick-start) from a
+local checkout.
+
 Two one-page explainers: [how the correlator decides which tracks are the same
 aircraft](docs/how-correlation-works.md), and [what is different about goat's
 track processing](docs/what-is-different.md).
@@ -60,11 +63,12 @@ its 95 % interval. Two packs differ only where the paired test of the
 
 ## Quick start
 
-Run every vector in one language. Each engine uses only its language's
-standard library.
+Start in the repository root. Run the Python tests in a subshell so the
+replay command below runs from the same root. Each engine uses only its
+language's standard library. The test summary should end with `OK`.
 
 ```sh
-cd engines/python && PYTHONPATH=src python3 -m unittest discover -s tests
+(cd engines/python && PYTHONPATH=src python3 -m unittest discover -s tests)
 ```
 
 The command for each language is in the conformance table below.
