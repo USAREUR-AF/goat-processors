@@ -26,6 +26,7 @@ use crate::json::Json;
 
 use crate::config::{Clock, Config};
 use crate::fabric::{self, Input};
+use crate::guard::{Guard, TrackRate};
 use crate::pipeline::{Output, Pipeline};
 use crate::replay::{self, InputClock, Step};
 
@@ -44,6 +45,7 @@ struct Sinks {
     /// With `outputs.fabric.trace`: what bounds the trace on the fabric.
     trace: Option<TraceGate>,
     batch: Option<Batch>,
+    track_rate: TrackRate,
     file: Option<(crate::rotate::Rotating, bool)>,
     record: Option<crate::rotate::Rotating>,
     errors: u64,
@@ -359,7 +361,8 @@ impl Sinks {
         if track_stage.is_some() {
             b.number(&mut tracks);
         }
-        if track_stage.is_some() && Batch::due(&mut b.tracks, Json::Arr(tracks.clone()).to_string(), t, b.heartbeat_ms) {
+        if track_stage.is_some() && self.track_rate.open(t) && Batch::due(&mut b.tracks, Json::Arr(tracks.clone()).to_string(), t, b.heartbeat_ms) {
+            self.track_rate.sent(t, tracks.len());
             texts.push((format!("{}/tracks", self.prefix), lines(&tracks)));
         }
         if out.stages.iter().any(|s| s.function == "quality") {
@@ -414,7 +417,14 @@ impl Sinks {
     /// and per quality subject, events on every call.
     fn emit_per_entity(&mut self, out: &Output, now: Option<i64>) {
         let mut puts: Vec<(String, Json)> = Vec::new();
-        let track_stage = track_stage(out);
+        let mut track_stage = track_stage(out);
+        if let (Some(t), Some(_)) = (now, track_stage) {
+            if self.track_rate.open(t) {
+                self.track_rate.sent(t, track_events(out).len());
+            } else {
+                track_stage = None;
+            }
+        }
         for (i, s) in out.stages.iter().enumerate() {
             if !s.events.is_empty() {
                 puts.push((format!("{}/events/{}", self.prefix, s.function), line_obj(&s.function, now, Json::Arr(s.events.clone()), "events")));
@@ -669,6 +679,7 @@ struct Recent {
 
 /// Everything the service loop holds.
 struct Runner {
+    guard: Guard,
     c: Config,
     p: Pipeline,
     sinks: Sinks,
@@ -731,6 +742,7 @@ impl Runner {
                 }
             }
         }
+        self.guard.note(&out);
         self.sinks.emit(self.n, &step, &out);
         for st in &out.stages {
             for e in &st.events {
@@ -918,6 +930,10 @@ impl Runner {
         metric("reports_stopped_total", "counter", "reports stopped, per stage", k.stopped.iter().map(|(s, n)| (format!("{{function=\"{}\"}}", esc(s)), *n as f64)).collect());
         metric("unreadable_total", "counter", "input samples that were not reports", vec![(String::new(), self.unreadable as f64)]);
         metric("ticks_total", "counter", "ticks made", vec![(String::new(), k.ticks as f64)]);
+        metric("reports_time_ahead_total", "counter", "reports stamped further ahead of this host's clock than limits.time_ahead_ms, given their receive time, per source", self.guard.ahead.iter().map(|(s, n)| (format!("{{source=\"{}\"}}", esc(s)), *n as f64)).collect());
+        metric("source_tracks_held", "gauge", "source tracks correlate holds, against limits.max_tracks", vec![(String::new(), self.guard.live() as f64)]);
+        metric("reports_refused_max_tracks_total", "counter", "reports of a new source track refused at limits.max_tracks", vec![(String::new(), self.guard.refused as f64)]);
+        metric("track_sets_held_total", "counter", "ticks whose tracks were not published, to stay under limits.tracks_per_s", vec![(String::new(), self.sinks.track_rate.held as f64)]);
         metric("published_total", "counter", "values published to the fabric", vec![(String::new(), self.sinks.published as f64)]);
         metric("api_rate_limited_total", "counter", "API requests refused because their caller was over api.rate_per_s", vec![(String::new(), crate::api::RATE_REFUSED.load(Ordering::Relaxed) as f64)]);
         metric("output_errors_total", "counter", "outputs that failed", vec![(String::new(), self.sinks.errors as f64)]);
@@ -1122,6 +1138,9 @@ impl Runner {
             Ask::Decide { id, verb } => self.decide(&call.who, &id, &verb),
             Ask::PackUse { function, pack } => match self.p.use_pack(&function, &pack, &self.c.packs_dir.clone()) {
                 Ok(()) => {
+                    if function == "correlate" {
+                        self.guard.clear();
+                    }
                     self.pipeline_changes += 1;
                     self.step(Step::Pack { function: function.clone(), pack: pack.clone() });
                     eprintln!("{function} now runs pack {pack}, selected by {} ({})", call.who.name, call.who.via);
@@ -1144,6 +1163,9 @@ impl Runner {
     /// Applies a pack selection as `pack use` does: recorded, logged.
     fn apply(&mut self, function: &str, pack: &str, by: &str) -> Result<(), String> {
         self.p.use_pack(function, pack, &self.c.packs_dir.clone())?;
+        if function == "correlate" {
+            self.guard.clear();
+        }
         self.pipeline_changes += 1;
         self.step(Step::Pack { function: function.to_string(), pack: pack.to_string() });
         eprintln!("{function} now runs pack {pack} ({by})");
@@ -1329,6 +1351,7 @@ pub fn run(c: Config) -> Result<(), String> {
             numbers: BTreeMap::new(),
             next_number: 1,
         }),
+        track_rate: TrackRate::new(c.limits.tracks_per_s),
         file: match &c.outputs.file {
             Some(f) => Some((crate::rotate::Rotating::open(&f.path, f.max_mb, f.keep)?, f.trace)),
             None => None,
@@ -1368,7 +1391,9 @@ pub fn run(c: Config) -> Result<(), String> {
 
     let tick = c.tick_ms;
     let c_proposals = c.agents.proposals_file.clone();
+    let guard = Guard::new(&c.limits);
     let mut r = Runner {
+        guard,
         c,
         p,
         sinks,
@@ -1448,7 +1473,10 @@ pub fn run(c: Config) -> Result<(), String> {
                             }
                         }
                     }
-                    r.step(Step::Ingest(rep));
+                    let received = (r.c.clock == Clock::Wall).then(wall_ms);
+                    if r.guard.admit(&mut rep, received) {
+                        r.step(Step::Ingest(rep));
+                    }
                 }
             }
             Ok(Input::Unreadable { from, why }) => {

@@ -48,6 +48,9 @@ pub struct Config {
     /// The decision store behind explain, why and the operator page.
     #[serde(default)]
     pub store: Store,
+    /// The ceilings that keep a bad input from growing the output.
+    #[serde(default)]
+    pub limits: Limits,
     #[serde(default = "default_status_file")]
     pub status_file: PathBuf,
     #[serde(default)]
@@ -523,6 +526,40 @@ fn default_store_records() -> usize {
     200_000
 }
 
+/// The ceilings of `guard.rs`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Limits {
+    /// With `clock: wall`, a report whose `time_ms` is further ahead of this
+    /// host's clock than this takes the time it was received. Default 5000.
+    #[serde(default = "default_time_ahead_ms")]
+    pub time_ahead_ms: i64,
+    /// The most source tracks correlate holds; past it a new one is refused.
+    /// Default 10 000.
+    #[serde(default = "default_max_tracks")]
+    pub max_tracks: usize,
+    /// The most system tracks published to the fabric per second; past it the
+    /// whole set is published less often. Default 10 000.
+    #[serde(default = "default_tracks_per_s")]
+    pub tracks_per_s: u32,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Limits { time_ahead_ms: default_time_ahead_ms(), max_tracks: default_max_tracks(), tracks_per_s: default_tracks_per_s() }
+    }
+}
+
+fn default_time_ahead_ms() -> i64 {
+    5000
+}
+fn default_max_tracks() -> usize {
+    10_000
+}
+fn default_tracks_per_s() -> u32 {
+    10_000
+}
+
 /// The decision store's spill file: the cited events and trace records of
 /// the steps that left memory, one JSON line each.
 #[derive(Debug, Clone, Deserialize)]
@@ -807,6 +844,17 @@ pub fn check(c: &Config) -> Vec<String> {
                 }
             }
         }
+    }
+
+    // The ceilings.
+    if !(0..=3_600_000).contains(&c.limits.time_ahead_ms) {
+        p.push(format!("limits.time_ahead_ms: {} is not 0 to 3600000 (an hour).", c.limits.time_ahead_ms));
+    }
+    if !(1..=1_000_000).contains(&c.limits.max_tracks) {
+        p.push(format!("limits.max_tracks: {} is not 1 to 1000000.", c.limits.max_tracks));
+    }
+    if !(1..=1_000_000).contains(&c.limits.tracks_per_s) {
+        p.push(format!("limits.tracks_per_s: {} is not 1 to 1000000.", c.limits.tracks_per_s));
     }
 
     // The decision store.

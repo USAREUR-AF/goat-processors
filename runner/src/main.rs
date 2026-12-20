@@ -7,6 +7,7 @@ mod doctor;
 mod explain_html;
 mod fabric;
 mod fieldkit;
+mod guard;
 mod http;
 mod json;
 mod mcp;

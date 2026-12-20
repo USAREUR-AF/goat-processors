@@ -130,6 +130,34 @@ fn s<'a>(v: &'a Json, k: &str) -> &'a str {
     v.get(k).and_then(|x| x.as_str()).unwrap_or("")
 }
 
+/// A source whose clock is eight hours ahead: its reports take their receive
+/// time, in the pipeline and in the record, and the metric says which source.
+#[test]
+fn a_report_stamped_ahead_takes_its_receive_time() {
+    let svc = Service::start("api-time-ahead", "");
+    let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
+    for i in 0..5 {
+        let r = format!("{{\"track.source_id\":\"radar-1\",\"uid\":\"T1\",\"time_ms\":{},\"lat\":{},\"lon\":1.0}}", now_ms() + 8 * 3_600_000, 1.0 + i as f64 * 2e-5);
+        sock.send_to(r.as_bytes(), &svc.udp).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let deadline = Instant::now() + START_WAIT;
+    let text = loop {
+        let (st, text) = svc.raw("GET", "/v1/metrics/prometheus", None, None).unwrap();
+        assert_eq!(st, 200, "{text}");
+        if text.contains("reports_time_ahead_total{source=\"radar-1\"} 5") || Instant::now() > deadline {
+            break text;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(text.contains("reports_time_ahead_total{source=\"radar-1\"} 5"), "{text}");
+    assert!(text.contains("source_tracks_held 1"), "{text}");
+    let record = std::fs::read_to_string(svc.dir.join("record.jsonl")).unwrap();
+    let times: Vec<i64> = record.lines().map(|l| json::parse(l).unwrap()).filter_map(|l| l.get("ingest").unwrap_or(&l).get("time_ms").and_then(|v| v.as_i64())).collect();
+    assert_eq!(times.len(), 5, "{record}");
+    assert!(times.iter().all(|t| *t <= now_ms()), "{times:?}");
+}
+
 #[test]
 fn every_route_and_verb() {
     let svc = Service::start("api-routes", "");

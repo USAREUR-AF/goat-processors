@@ -8,6 +8,22 @@ GitHub release page.
 
 ## Unreleased
 
+- **A source whose clock is ahead no longer keeps its tracks alive.** A track
+  ends when the tick clock passes its last report's `time_ms` by the pack's
+  `stale_ms`. A report stamped hours ahead therefore held its track, published
+  at every tick, for those hours, also after the input had stopped, and each
+  later report with a right time was refused as out of order. With `clock:
+  wall` a report more than `limits.time_ahead_ms` (5000) ahead of the host's
+  clock now takes the time it was received. The metric
+  `reports_time_ahead_total` counts them per source: above 0, check that
+  source's clock. goat-xf-pipe's `--set-receive-time` does not do this: it
+  fills in a time only when the message has none.
+- **Two ceilings.** `limits.max_tracks` (10 000): the most source tracks
+  correlate holds; a report of a further one is refused
+  (`reports_refused_max_tracks_total`, `source_tracks_held`).
+  `limits.tracks_per_s` (10 000): the most system tracks published to the
+  fabric per second; above it the whole set is published less often
+  (`track_sets_held_total`). Set both near what the site expects.
 - **A system track carries the radar cross section its members report.** When
   a report has `radar.rcs_m2` (square meters), the track has `rcs`, one entry
   per member that stated a value (`member`, `source`, `rcs_m2`, `time_ms`),
